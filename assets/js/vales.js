@@ -17,6 +17,12 @@
   function vale(id){return vales.find(v=>v.id===id);}
   function installmentsFor(id){return installments.filter(i=>i.vale_id===id);}
   function total(rows){return rows.reduce((sum,row)=>sum+cents(row.valor),0)/100;}
+  function renderEmployeeOptions(query=''){
+    const term=query.trim().toLocaleLowerCase('pt-BR'),matches=employees.filter(e=>!term||[e.nome,e.setor,e.funcao,e.cpf].some(value=>String(value||'').toLocaleLowerCase('pt-BR').includes(term))).slice(0,50),box=$('employeeOptions');
+    box.innerHTML=matches.length?matches.map(e=>'<button type="button" class="employee-option" role="option" data-employee="'+esc(e.id)+'"><strong>'+esc(e.nome)+'</strong><small>'+esc(e.setor||'Setor não informado')+' · '+esc(e.funcao||'Função não informada')+'</small><small class="employee-cpf">CPF '+esc(e.cpf||'não informado')+(e.data_desligamento?' · desligado':'')+'</small></button>').join(''):'<p class="employee-empty">Nenhum colaborador encontrado.</p>';
+    box.hidden=false;$('employeeSearch').setAttribute('aria-expanded','true');
+  }
+  function selectEmployee(id){const selected=employees.find(e=>e.id===id);if(!selected)return;$('employee').value=selected.id;$('employeeSearch').value=selected.nome;$('employeeOptions').hidden=true;$('employeeSearch').setAttribute('aria-expanded','false');}
   function currentFilter(){const search=$('search').value.trim().toLowerCase(),type=$('typeFilter').value;return row=>{const v=vale(row.vale_id),e=v&&person(v.funcionario_id);return (!type||type==='todos'||v?.tipo===type)&&(!search||[e?.nome,e?.cpf,v?.titulo,v?.observacao].join(' ').toLowerCase().includes(search));};}
   async function refresh(){
     const notice=$('notice');notice.hidden=true;
@@ -24,7 +30,7 @@
       const auth=await RH.profile(client);if(auth.status!=='admin')throw Error('A área de vales é restrita a administradores.');
       const session=await RH.result(client.auth.getSession());activeUser=session.session?.user?.id||null;
       const [e,v,i]=await Promise.all([
-        RH.fetchAll(client,'funcionarios_epi','id,nome,cpf,unidade,funcao,data_desligamento','nome'),
+        RH.fetchAll(client,'funcionarios_epi','id,nome,cpf,unidade,setor,funcao,data_desligamento','nome'),
         RH.fetchAll(client,'rh_vales','*','created_at'),
         RH.fetchAll(client,'rh_vale_parcelas','*','competencia')
       ]);
@@ -63,8 +69,8 @@
   function updateTypeFields(){const multa=$('type').value==='multa';$('multaFields').hidden=!multa;$('employeeLabel').textContent=multa?'Motorista responsável':'Colaborador';$('titleLabel').textContent=multa?'Descrição da multa':'Nome do vale / motivo';$('title').placeholder=multa?'Ex.: excesso de velocidade, estacionamento':'Ex.: vale emergencial';$('ticketNotice').hidden=!multa||$('ticketStatus').value!=='aguardando_boleto';const waiting=multa&&$('ticketStatus').value==='aguardando_boleto';$('amountField').hidden=waiting;$('installmentsField').hidden=waiting;$('competenceField').hidden=waiting;$('competenceHelp').hidden=waiting;$('boletoField').hidden=!multa||waiting;$('boletoCurrent').hidden=waiting||!editing?.boleto_path;$('removeBoletoWrap').hidden=waiting||!editing?.boleto_path;$('amount').required=!waiting;$('installmentsTotal').required=!waiting;$('firstCompetence').required=!waiting;$('boleto').required=multa&&!waiting&&!editing?.boleto_path;}
   function openForm(id){
     editing=id?vale(id):null;const f=$('valeForm');f.reset();$('formError').hidden=true;$('formTitle').textContent=editing?(editing.tipo==='multa'?'Editar multa':'Editar vale'):'Novo lançamento';$('saveVale').textContent=editing?'Salvar alterações':'Salvar lançamento';
-    $('employee').innerHTML='<option value="">Selecione</option>'+employees.map(e=>'<option value="'+esc(e.id)+'">'+esc(e.nome)+' · '+esc(e.funcao||'função não informada')+' · '+esc(e.cpf||'sem CPF')+(e.data_desligamento?' · desligado':'')+'</option>').join('');
-    $('type').value=editing?.tipo||'vale';$('employee').value=editing?.funcionario_id||'';$('title').value=editing?.titulo||'';$('amount').value=editing?.valor_total??'';$('installmentsTotal').value=editing?.qtd_parcelas||1;$('firstCompetence').value=(editing?.primeira_competencia||compDate(currentMonth())).slice(0,7);$('notes').value=editing?.observacao||'';$('attachment').value='';$('removeAttachment').checked=false;
+    $('employee').value=editing?.funcionario_id||'';$('employeeSearch').value=editing?person(editing.funcionario_id).nome:'';$('employeeOptions').hidden=true;$('employeeSearch').setAttribute('aria-expanded','false');
+    $('type').value=editing?.tipo||'vale';$('title').value=editing?.titulo||'';$('amount').value=editing?.valor_total??'';$('installmentsTotal').value=editing?.qtd_parcelas||1;$('firstCompetence').value=(editing?.primeira_competencia||compDate(currentMonth())).slice(0,7);$('notes').value=editing?.observacao||'';$('attachment').value='';$('removeAttachment').checked=false;
     $('vehiclePlate').value=editing?.placa_veiculo||'';$('infractionDate').value=editing?.data_infracao||'';$('infractionNumber').value=editing?.numero_auto||'';$('infractionCode').value=editing?.codigo_infracao||'';$('ticketStatus').value=editing?.status_multa||'aguardando_boleto';$('boleto').value='';$('removeBoleto').checked=false;
     $('boletoCurrent').hidden=!editing?.boleto_path;$('boletoCurrent').innerHTML=editing?.boleto_path?'<span>Boleto atual: '+esc(editing.boleto_nome||'arquivo')+'</span> <button class="vale-action" data-open-edit-boleto type="button">Abrir boleto</button>':'';$('removeBoletoWrap').hidden=!editing?.boleto_path;
     $('attachmentCurrent').hidden=!editing?.anexo_path;$('attachmentCurrent').innerHTML=editing?.anexo_path?'<span>Foto atual: '+esc(editing.anexo_nome||'anexo')+'</span> <button class="vale-action" data-open-edit-file type="button">Abrir foto</button>':'';$('removeAttachmentWrap').hidden=!editing?.anexo_path;
@@ -86,7 +92,7 @@
   }
   async function openBoleto(item){if(!item?.boleto_path)throw Error('Esta multa não tem boleto anexado.');const tab=window.open('about:blank','_blank');if(tab)tab.opener=null;try{const {data,error}=await client.storage.from(bucket).createSignedUrl(item.boleto_path,120);if(error||!data?.signedUrl)throw Error('Não foi possível abrir o boleto.');if(tab)tab.location.href=data.signedUrl;else throw Error('Permita abrir uma nova aba para consultar o boleto.');}catch(e){if(tab)tab.close();throw e;}}
   async function saveVale(event){
-    event.preventDefault();if(working)return;working=true;$('saveVale').disabled=true;$('formError').hidden=true;let uploadedPath=null,uploadedBoletoPath=null;
+    event.preventDefault();if(working)return;$('formError').hidden=true;if(!$('employee').value){$('formError').textContent='Pesquise e selecione um colaborador na lista.';$('formError').hidden=false;$('employeeSearch').focus();return;}working=true;$('saveVale').disabled=true;let uploadedPath=null,uploadedBoletoPath=null;
     try{
       const id=editing?.id||crypto.randomUUID(),file=$('attachment').files[0],remove=$('removeAttachment').checked,boletoFile=$('boleto').files[0],removeBoleto=$('removeBoleto').checked;
       let attachment=editing?{path:editing.anexo_path,name:editing.anexo_nome,mime:editing.anexo_mime,size:editing.anexo_size}:{path:null,name:null,mime:null,size:null};
@@ -119,8 +125,12 @@
     XLSX.writeFile(wb,'vales_DP_'+month+'.xlsx',{bookType:'xlsx',compression:true});notify('Relatório Excel gerado com '+rows.length+' parcela(s).');
   }
   $('newVale').addEventListener('click',()=>openForm(null));$('refresh').addEventListener('click',refresh);$('export').addEventListener('click',exportExcel);$('competence').addEventListener('change',render);$('search').addEventListener('input',render);$('typeFilter').addEventListener('change',render);$('valeForm').addEventListener('submit',saveVale);$('type').addEventListener('change',updateTypeFields);$('ticketStatus').addEventListener('change',updateTypeFields);
+  $('employeeSearch').addEventListener('focus',()=>renderEmployeeOptions($('employeeSearch').value));$('employeeSearch').addEventListener('input',()=>{$('employee').value='';renderEmployeeOptions($('employeeSearch').value);});
+  $('employeeSearch').addEventListener('keydown',event=>{if(event.key==='ArrowDown'){event.preventDefault();if($('employeeOptions').hidden)renderEmployeeOptions($('employeeSearch').value);$('employeeOptions').querySelector('.employee-option')?.focus();}else if(event.key==='Escape'){$('employeeOptions').hidden=true;$('employeeSearch').setAttribute('aria-expanded','false');}else if(event.key==='Enter'&&!$('employeeOptions').hidden){const first=$('employeeOptions').querySelector('[data-employee]');if(first){event.preventDefault();selectEmployee(first.dataset.employee);}}});
   $('closeDialog').addEventListener('click',()=>$('valeDialog').close());$('cancelDialog').addEventListener('click',()=>$('valeDialog').close());
   document.addEventListener('click',event=>{
+    const employeeOption=event.target.closest('[data-employee]');if(employeeOption){selectEmployee(employeeOption.dataset.employee);return;}
+    if(!event.target.closest('#employeePicker')){$('employeeOptions').hidden=true;$('employeeSearch').setAttribute('aria-expanded','false');}
     const edit=event.target.closest('[data-edit]');if(edit){openForm(edit.dataset.edit);return;}
     const remove=event.target.closest('[data-delete]');if(remove){deleteVale(remove.dataset.delete);return;}
     const toggle=event.target.closest('[data-toggle]');if(toggle){toggleInstallment(toggle.dataset.toggle);return;}

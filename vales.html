@@ -8,7 +8,7 @@
   <link rel="icon" href="assets/images/LOGO_RH.jpeg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="assets/css/rh-theme.css?v=20261030-headings">
-  <link rel="stylesheet" href="assets/css/vales.css?v=20261201-vales-final">
+  <link rel="stylesheet" href="assets/css/vales.css?v=20261201-vales-search">
   <script src="assets/js/rh-theme.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
   <script src="assets/js/rh-core.js"></script>
@@ -56,7 +56,7 @@
     <form id="valeForm" method="dialog">
       <div class="dialog-heading"><div><p class="eyebrow">Cadastro de vale ou multa</p><h2 id="formTitle">Novo lançamento</h2></div><button id="closeDialog" class="icon-button" type="button" aria-label="Fechar">×</button></div>
       <div class="form-grid">
-        <label class="wide"><span id="employeeLabel">Colaborador</span><select id="employee" required></select></label>
+        <label class="wide"><span id="employeeLabel">Colaborador</span><div id="employeePicker" class="employee-picker"><input id="employeeSearch" type="search" autocomplete="off" placeholder="Pesquisar por nome, setor, função ou CPF" aria-controls="employeeOptions" aria-expanded="false"><input id="employee" type="hidden"><div id="employeeOptions" class="employee-options" role="listbox" hidden></div><small class="employee-help">Pesquise e selecione o colaborador. Setor e função aparecem abaixo do nome.</small></div></label>
         <label>Tipo<select id="type" required><option value="vale">Vale</option><option value="multa">Multa</option><option value="outro">Outro desconto</option></select></label>
         <label class="wide"><span id="titleLabel">Nome do vale / motivo</span><input id="title" maxlength="120" required placeholder="Ex.: vale emergencial, multa de trânsito"></label>
         <div id="multaFields" class="form-grid wide" hidden>
@@ -84,6 +84,6 @@
     </form>
   </dialog>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-  <script src="assets/js/vales.js?v=20261201-vales-final"></script>
+  <script src="assets/js/vales.js?v=20261201-vales-search"></script>
 </body>
 </html>
