@@ -176,7 +176,12 @@ function render(){
 }
 function drawDetail(s){
  $('detailTitle').textContent=s.employee.nome;$('detailIdentity').replaceChildren(...[['CPF',s.employee.cpf||'Não informado'],['Função',s.employee.funcao||'Não informada'],['Setor / unidade',[s.employee.setor,s.employee.unidade].filter(Boolean).join(' · ')||'Não informado']].map(([label,value])=>{const item=node('div');item.append(node('span',label),node('strong',value));return item;}));$('detailSubtitle').textContent=P.hours(s.plan.weekly*60)+' por semana · '+P.hours(s.plan.daily*60)+' por dia · ciclo '+fmt(period.start)+' a '+fmt(period.end);
- makeCards($('detailCards'),[['Realizado',P.hours(s.worked),'Dentro do ciclo selecionado'],['Extra semanal',P.hours(s.extra),'Após compensação semanal'],['Negativo semanal',P.hours(s.negative),'Semanas fechadas'],['Verificar',String(reviewTotal(s)),'Dias com alertas de conferência']]);
+ makeCards($('detailCards'),[
+  ['Realizado',P.hours(s.worked),'Dentro do período selecionado'],
+  ['Horas extras',s.closedWeeks?P.hours(s.extra):'—','Após compensação semanal'],
+  ['Saldo de horas',s.closedWeeks?P.hours(s.extra-s.negative,true):'Em apuração',s.closedWeeks?'Débitos: '+P.hours(s.negative)+' · Semanas fechadas':'Sem semanas fechadas'],
+  ['Verificar',String(reviewTotal(s)),'Dias com alertas de conferência']
+ ]);
  $('scheduleBox').hidden=profile.status!=='admin';$('dailyMinutes').value=s.plan.daily;$('weeklyHours').value=s.plan.weekly/60;
  $('workDays').replaceChildren(node('legend','Dias da jornada'));['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].forEach((name,i)=>{const label=node('label'),check=node('input');check.type='checkbox';check.value=i;check.checked=s.plan.days.includes(i);label.append(check,document.createTextNode(name));$('workDays').append(label);});
  $('weeks').replaceChildren(...s.weeks.map(w=>{const row=node('tr'),label=node('td');label.append(node('span',fmt(w.start)+' a '+fmt(w.end)),node('small',w.assigned?'Saldo somado a este ciclo':'Contexto semanal; saldo não somado a este ciclo'));row.append(label,node('td',P.hours(w.worked)),node('td',P.hours(w.expected)),node('td',P.hours(w.delta,true),w.delta<0?'negative':'positive'),node('td',w.status));return row;}));
