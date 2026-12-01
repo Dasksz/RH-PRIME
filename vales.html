@@ -8,7 +8,7 @@
   <link rel="icon" href="assets/images/LOGO_RH.jpeg">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="assets/css/rh-theme.css?v=20261030-headings">
-  <link rel="stylesheet" href="assets/css/vales.css?v=20261201-vales-search">
+  <link rel="stylesheet" href="assets/css/vales.css?v=20261201-vales-vehicles">
   <script src="assets/js/rh-theme.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
   <script src="assets/js/rh-core.js"></script>
@@ -23,7 +23,7 @@
     <div id="app" hidden>
       <div class="vale-heading">
         <div><p class="eyebrow">Descontos em folha</p><h1>Vales e multas</h1><p>Registre vales simples e acompanhe multas dos motoristas, da notificação ao parcelamento em folha.</p></div>
-        <button id="newVale" class="primary" type="button">＋ Novo lançamento</button>
+        <div class="vale-heading-actions"><button id="manageVehicles" class="secondary" type="button">Gerenciar placas</button><button id="newVale" class="primary" type="button">＋ Novo lançamento</button></div>
       </div>
       <section class="vale-overview" aria-label="Resumo de descontos">
         <article class="vale-kpi vale-kpi-current"><span>Competência selecionada</span><strong id="monthTotal">R$ 0,00</strong><small id="monthCount">0 parcelas pendentes</small></article>
@@ -60,7 +60,8 @@
         <label>Tipo<select id="type" required><option value="vale">Vale</option><option value="multa">Multa</option><option value="outro">Outro desconto</option></select></label>
         <label class="wide"><span id="titleLabel">Nome do vale / motivo</span><input id="title" maxlength="120" required placeholder="Ex.: vale emergencial, multa de trânsito"></label>
         <div id="multaFields" class="form-grid wide" hidden>
-          <label>Placa do veículo<input id="vehiclePlate" maxlength="10" placeholder="ABC1D23"></label>
+          <label class="wide">Placa do veículo<div id="vehiclePicker" class="vehicle-picker"><input id="vehiclePlate" maxlength="30" autocomplete="off" placeholder="Digite ou selecione uma placa" aria-controls="vehicleOptions" aria-expanded="false"><div id="vehicleOptions" class="vehicle-options" role="listbox" hidden></div><small>As placas cadastradas aparecerão aqui. Uma placa nova será salva junto com o modelo.</small></div></label>
+          <label class="wide">Modelo do veículo<input id="vehicleModel" maxlength="120" placeholder="Ex.: Mercedes-Benz Atego 2426"></label>
           <label>Data da infração<input id="infractionDate" type="date"></label>
           <label>Número do auto de infração<input id="infractionNumber" maxlength="60" placeholder="Número impresso na notificação"></label>
           <label>Código da infração<input id="infractionCode" maxlength="30" placeholder="Ex.: 745-50"></label>
@@ -83,7 +84,22 @@
       <div class="dialog-actions"><button id="cancelDialog" class="secondary" type="button">Cancelar</button><button id="saveVale" class="primary" type="submit">Salvar vale</button></div>
     </form>
   </dialog>
+  <dialog id="vehicleDialog" aria-labelledby="vehicleDialogTitle">
+    <form id="vehicleForm" method="dialog">
+      <div class="dialog-heading"><div><p class="eyebrow">Cadastro de veículos</p><h2 id="vehicleDialogTitle">Gerenciar placas</h2><p class="vehicle-dialog-copy">Cadastre placas e modelos para reutilizar nos registros de multas.</p></div><button id="closeVehicleDialog" class="icon-button" type="button" aria-label="Fechar">×</button></div>
+      <div class="form-grid vehicle-manage-form">
+        <label>Placa<input id="manageVehiclePlate" maxlength="30" required placeholder="ABC1D23"></label>
+        <label>Modelo<input id="manageVehicleModel" maxlength="120" required placeholder="Marca e modelo do veículo"></label>
+      </div>
+      <p id="vehicleFormError" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button id="cancelVehicleEdit" class="secondary" type="button" hidden>Cancelar edição</button><button id="saveVehicle" class="primary" type="submit">Adicionar veículo</button></div>
+      <div class="vehicle-manager-list-heading"><h3>Placas cadastradas</h3><span id="vehicleManagerCount" class="count-badge">0 veículos</span></div>
+      <label class="vehicle-manager-search">Buscar placa ou modelo<input id="vehicleManagerSearch" type="search" placeholder="Digite para filtrar a lista"></label>
+      <div id="vehicleManagerList" class="vehicle-manager-list"></div>
+      <p id="noManagedVehicles" class="empty" hidden>Nenhum veículo cadastrado.</p>
+    </form>
+  </dialog>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-  <script src="assets/js/vales.js?v=20261201-vales-search"></script>
+  <script src="assets/js/vales.js?v=20261201-vales-vehicles"></script>
 </body>
 </html>
