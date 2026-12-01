@@ -116,6 +116,23 @@ async function verifyDay(employee,day){return action(async()=>{
  await RH.result(pontoClient.from('rh_ponto_verificacoes').insert({funcionario_id:employee.id,dia:day.date,assinatura:signature}).select(),true);
  await load();notice('Dia '+fmt(day.date)+' marcado como verificado.');
 });}
+const pendingReviewDays=summary=>summary.days.filter(day=>day.alerts?.length&&!day.verification);
+$('verifyShown').onclick=()=>{
+ if(busy||profile?.status!=='admin')return;
+ const people=shown.map(summary=>({employee:summary.employee,days:pendingReviewDays(summary)})).filter(item=>item.days.length);
+ const count=people.reduce((total,item)=>total+item.days.length,0);
+ if(!count||!window.confirm('Marcar '+count+' dia(s) de '+people.length+' colaborador(es) da tabela como verificados? As marcações e os saldos serão preservados.'))return;
+ return action(async()=>{
+  const records=people.flatMap(({employee,days})=>days.map(day=>({
+   funcionario_id:employee.id,dia:day.date,assinatura:P.reviewSignature(day)
+  })));
+  await RH.result(pontoClient.from('rh_ponto_verificacoes').insert(records));
+  try{await load();}catch{
+   throw Error('A baixa foi registrada. Recarregue a página para atualizar a lista antes de tentar novamente.');
+  }
+  notice(count+' dia(s) marcado(s) como verificados.');
+ });
+};
 function openReviews(employeeId=null){reviewEmployee=employeeId;const kind=$('situation').value;$('reviewKind').value=['missing','below','above'].includes(kind)?kind:'all';renderReviews();$('reviewList').showModal();}
 function renderReviews(){
  const kind=$('reviewKind').value,rows=shown.filter(s=>!reviewEmployee||s.employee.id===reviewEmployee).flatMap(s=>s.days.filter(d=>kind==='verified'?!!d.verification:d.alerts?.some(a=>kind==='all'||a.type===kind)).map(day=>({employee:s.employee,day})) ).sort((a,b)=>b.day.date.localeCompare(a.day.date)||a.employee.nome.localeCompare(b.employee.nome));
@@ -160,6 +177,7 @@ function render(){
   ['Horas extras',hasClosed?P.hours(extra):'—'],
   ['Horas negativas',hasClosed?P.hours(-negative):'—']
  ].map(([label,value])=>{const box=node('div');box.append(node('span',label),node('strong',value));return box;}));
+ $('verifyShown').hidden=profile?.status!=='admin'||!shown.some(summary=>pendingReviewDays(summary).length);
  $('overviewStats').textContent=shown.length+' colaboradores · '+sum('reviewCount')+' dias para verificar · '+P.hours(sum('worked'))+' realizadas';
  $('cards').replaceChildren(...[['justificada','Faltas justificadas',sum('justified'),'Dias justificados pelo RH ou pelo corte de implantação'],['injustificada','Faltas injustificadas',sum('unjustified'),'Dias úteis sem ponto e sem justificativa cadastrada']].map(([kind,label,total,description])=>{const card=node('button',undefined,'card absence-kpi');card.type='button';card.setAttribute('aria-label',label+': '+total+' dias. Ver detalhes');card.append(node('span',label),node('strong',String(total)),node('span',description),node('span','Ver dias e colaboradores →','kpi-link'));card.onclick=()=>{absenceKind=kind;absenceDate=null;renderAbsences();$('absenceList').showModal();};return card;}));
  const reviewCard=node('button',undefined,'card review-kpi');reviewCard.type='button';reviewCard.setAttribute('aria-label','Dias para verificar: '+sum('reviewCount')+'. Ver alertas');reviewCard.append(node('span','Dias para verificar'),node('strong',String(sum('reviewCount'))),node('span','Faltas, marcações incompletas e diferença ≥ 30 min'),node('span','Ver alertas →','kpi-link'));reviewCard.onclick=()=>openReviews();$('cards').append(reviewCard);
