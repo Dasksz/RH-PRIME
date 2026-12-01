@@ -5,7 +5,7 @@
   const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
   const $=id=>document.getElementById(id), bucket='rh-vales';
   const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
-  let employees=[],profiles=[],vales=[],installments=[],reminder={},activeUser=null,editing=null,working=false;
+  let employees=[],vales=[],installments=[],activeUser=null,editing=null,working=false;
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const cents=value=>Math.round((Number(value)||0)*100);
   const formatMonth=value=>{const [y,m]=String(value||'').slice(0,7).split('-');if(!y||!m)return '';return new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Number(y),Number(m)-1,1));};
@@ -23,18 +23,14 @@
     try{
       const auth=await RH.profile(client);if(auth.status!=='admin')throw Error('A área de vales é restrita a administradores.');
       const session=await RH.result(client.auth.getSession());activeUser=session.session?.user?.id||null;
-      const [e,p,v,i,r,l]=await Promise.all([
+      const [e,v,i]=await Promise.all([
         RH.fetchAll(client,'funcionarios_epi','id,nome,cpf,unidade,funcao,data_desligamento','nome'),
-        RH.fetchAll(client,'profiles','id,name,email,status','name'),
         RH.fetchAll(client,'rh_vales','*','created_at'),
-        RH.fetchAll(client,'rh_vale_parcelas','*','competencia'),
-        RH.result(client.from('rh_vales_lembrete_config').select('*').eq('id',true).maybeSingle()),
-        client.from('rh_vales_lembretes_enviados').select('competencia,recipient_email,status,total,quantidade,erro,attempted_at,sent_at').order('attempted_at',{ascending:false}).limit(1)
+        RH.fetchAll(client,'rh_vale_parcelas','*','competencia')
       ]);
-      if(l.error)throw l.error;
-      employees=e;profiles=p.filter(item=>item.status==='admin');vales=v;installments=i;reminder=r||{enabled:false,recipient_profile_id:null};
+      employees=e;vales=v;installments=i;
       if(!$('competence').value)$('competence').value=currentMonth();
-      render();renderReminder(l.data?.[0]||null);
+      render();
       $('app').hidden=false;
     }catch(error){notify(error.message||'Não foi possível carregar os vales.',true);}
   }
@@ -63,17 +59,7 @@
     const waitingTickets=vales.filter(v=>v.tipo==='multa'&&v.status_multa==='aguardando_boleto');
     $('pendingTickets').hidden=!waitingTickets.length;$('pendingTicketCount').textContent=waitingTickets.length+' multa(s)';
     $('pendingTicketList').innerHTML=waitingTickets.map(v=>{const e=person(v.funcionario_id);return '<article class="ticket-row"><div><strong>'+esc(e.nome)+' · '+esc(v.placa_veiculo)+'</strong><span>'+esc(v.titulo)+' · infração em '+new Date(v.data_infracao+'T00:00:00').toLocaleDateString('pt-BR')+' · auto '+esc(v.numero_auto||'não informado')+'</span></div><button type="button" class="vale-action" data-edit="'+esc(v.id)+'">Completar quando chegar boleto</button></article>';}).join('');
-    $('recipientProfile').innerHTML='<option value="">Selecione um administrador</option>'+profiles.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name||p.email)+' · '+esc(p.email)+'</option>').join('');
-    $('recipientProfile').value=reminder.recipient_profile_id||'';updateRecipient();$('reminderEnabled').checked=!!reminder.enabled;
-    $('reminderStatus').textContent=reminder.enabled?'Ativo':'Desativado';$('reminderStatus').classList.toggle('enabled',!!reminder.enabled);
   }
-  function renderReminder(last){
-    const label=$('lastReminder');
-    if(!last){label.textContent='Nenhum lembrete enviado ainda.';return;}
-    const status={enviado:'Enviado',falhou:'Falhou',sem_vales:'Sem parcelas na competência',desativado:'Desativado'}[last.status]||last.status;
-    const at=last.sent_at||last.attempted_at;label.textContent='Último envio: '+status+' · '+formatMonth(last.competencia)+' · '+new Date(at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})+(last.recipient_email?' · '+last.recipient_email:'')+(last.erro?' · '+last.erro:'');
-  }
-  function updateRecipient(){const selected=profiles.find(p=>p.id===$('recipientProfile').value);const email=selected&&selected.id===reminder.recipient_profile_id?(reminder.recipient_email||selected.email):selected?.email;$('recipientEmail').textContent=email||'Selecione um perfil de administrador';}
   function updateTypeFields(){const multa=$('type').value==='multa';$('multaFields').hidden=!multa;$('employeeLabel').textContent=multa?'Motorista responsável':'Colaborador';$('titleLabel').textContent=multa?'Descrição da multa':'Nome do vale / motivo';$('title').placeholder=multa?'Ex.: excesso de velocidade, estacionamento':'Ex.: vale emergencial';$('ticketNotice').hidden=!multa||$('ticketStatus').value!=='aguardando_boleto';const waiting=multa&&$('ticketStatus').value==='aguardando_boleto';$('amountField').hidden=waiting;$('installmentsField').hidden=waiting;$('competenceField').hidden=waiting;$('competenceHelp').hidden=waiting;$('boletoField').hidden=!multa||waiting;$('boletoCurrent').hidden=waiting||!editing?.boleto_path;$('removeBoletoWrap').hidden=waiting||!editing?.boleto_path;$('amount').required=!waiting;$('installmentsTotal').required=!waiting;$('firstCompetence').required=!waiting;$('boleto').required=multa&&!waiting&&!editing?.boleto_path;}
   function openForm(id){
     editing=id?vale(id):null;const f=$('valeForm');f.reset();$('formError').hidden=true;$('formTitle').textContent=editing?(editing.tipo==='multa'?'Editar multa':'Editar vale'):'Novo lançamento';$('saveVale').textContent=editing?'Salvar alterações':'Salvar lançamento';
@@ -132,14 +118,7 @@
     XLSX.utils.book_append_sheet(wb,ws,'Descontos');const summary=[['Relatório de vales · RH PRIME'],['Competência',formatMonth(month)],['Parcelas pendentes',rows.length],['Total da competência',total(rows)],['Gerado em',new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})]];const sums=XLSX.utils.aoa_to_sheet(summary);sums['!cols']=[{wch:27},{wch:34}];XLSX.utils.book_append_sheet(wb,sums,'Resumo');
     XLSX.writeFile(wb,'vales_DP_'+month+'.xlsx',{bookType:'xlsx',compression:true});notify('Relatório Excel gerado com '+rows.length+' parcela(s).');
   }
-  async function saveReminder(){
-    if(working)return;working=true;$('saveReminder').disabled=true;try{
-      const profile=profiles.find(p=>p.id===$('recipientProfile').value);if(!profile)throw Error('Selecione o perfil de administrador que receberá o lembrete.');if(!profile.email)throw Error('O perfil selecionado não tem e-mail cadastrado.');
-      const email=profile.id===reminder.recipient_profile_id?(reminder.recipient_email||profile.email):profile.email;const result=await client.from('rh_vales_lembrete_config').update({recipient_profile_id:profile.id,recipient_email:email,enabled:$('reminderEnabled').checked}).eq('id',true).select();await RH.result(result,true);
-      reminder={...reminder,recipient_profile_id:profile.id,recipient_email:email,enabled:$('reminderEnabled').checked};render();notify('Configuração do lembrete salva.');
-    }catch(error){notify(error.message||'Não foi possível salvar a configuração.',true);}finally{working=false;$('saveReminder').disabled=false;}
-  }
-  $('newVale').addEventListener('click',()=>openForm(null));$('refresh').addEventListener('click',refresh);$('export').addEventListener('click',exportExcel);$('competence').addEventListener('change',render);$('search').addEventListener('input',render);$('typeFilter').addEventListener('change',render);$('recipientProfile').addEventListener('change',updateRecipient);$('saveReminder').addEventListener('click',saveReminder);$('valeForm').addEventListener('submit',saveVale);$('type').addEventListener('change',updateTypeFields);$('ticketStatus').addEventListener('change',updateTypeFields);
+  $('newVale').addEventListener('click',()=>openForm(null));$('refresh').addEventListener('click',refresh);$('export').addEventListener('click',exportExcel);$('competence').addEventListener('change',render);$('search').addEventListener('input',render);$('typeFilter').addEventListener('change',render);$('valeForm').addEventListener('submit',saveVale);$('type').addEventListener('change',updateTypeFields);$('ticketStatus').addEventListener('change',updateTypeFields);
   $('closeDialog').addEventListener('click',()=>$('valeDialog').close());$('cancelDialog').addEventListener('click',()=>$('valeDialog').close());
   document.addEventListener('click',event=>{
     const edit=event.target.closest('[data-edit]');if(edit){openForm(edit.dataset.edit);return;}
@@ -152,5 +131,5 @@
   });
   window.addEventListener('keydown',event=>{if(event.key==='Escape'&&$('valeDialog').open)$('valeDialog').close();});
   let stopWatch=null;window.addEventListener('beforeunload',()=>stopWatch?.(),{once:true});
-  refresh().then(()=>{if(!$('app').hidden)stopWatch=RH.watch(client,['rh_vales','rh_vale_parcelas','rh_vales_lembrete_config'],refresh);});
+  refresh().then(()=>{if(!$('app').hidden)stopWatch=RH.watch(client,['rh_vales','rh_vale_parcelas'],refresh);});
 })();

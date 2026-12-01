@@ -49,17 +49,6 @@
         <div id="records" class="vale-records"></div>
         <p id="noRecords" class="empty" hidden>Nenhum vale corresponde aos filtros.</p>
       </section>
-      <section class="vale-reminder">
-        <div class="section-title"><div><p class="eyebrow">Automação mensal</p><h2>Lembrete para enviar ao DP</h2><p>Receba o Excel por e-mail no último dia útil, às 17h (horário de São Paulo).</p></div><span id="reminderStatus" class="status-pill">Desativado</span></div>
-        <div class="reminder-grid">
-          <label>Administrador que receberá o e-mail<select id="recipientProfile"></select></label>
-          <div class="recipient-preview"><span>Endereço atualizado pelo perfil</span><strong id="recipientEmail">—</strong></div>
-          <label class="reminder-toggle"><input id="reminderEnabled" type="checkbox"><span>Ativar lembrete com o relatório Excel anexado</span></label>
-          <button id="saveReminder" class="secondary" type="button">Salvar configuração</button>
-        </div>
-        <p class="vale-hint">O endereço do perfil master é o destinatário e endereço de resposta; o remetente deve ser um endereço verificado no Brevo. Se o e-mail do perfil mudar, o próximo lembrete acompanhará a alteração. Para habilitar o envio, configure <code>BREVO_API_KEY</code> e <code>BREVO_SENDER_EMAIL</code> em Supabase → Edge Functions → Secrets.</p>
-        <p id="lastReminder" class="reminder-last">Carregando histórico de envio…</p>
-      </section>
       <footer class="vale-footer">Anexos de imagem ficam em armazenamento privado. O acesso a vales e multas é restrito a administradores.</footer>
     </div>
   </main>
