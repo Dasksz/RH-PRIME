@@ -6,8 +6,8 @@
  const weekday=s=>date(s).getUTCDay();
  const monday=s=>add(s,-((weekday(s)+6)%7));
  const sunday=s=>add(monday(s),6);
- function cycle(today){const d=date(today);if(d.getUTCDate()>25)d.setUTCMonth(d.getUTCMonth()+1,1);const end=iso(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),25,12)));return {start:iso(new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()-1,26,12))),end};}
- function cycleMonth(value){const [y,m]=value.split('-').map(Number);return {start:iso(new Date(Date.UTC(y,m-2,26,12))),end:iso(new Date(Date.UTC(y,m-1,25,12)))};}
+ function cycle(today){return cycleMonth(today.slice(0,7));}
+ function cycleMonth(value){const [y,m]=value.split('-').map(Number);return {start:value+'-01',end:iso(new Date(Date.UTC(y,m,0,12)))};}
  function hours(seconds,signed=false){if(seconds===null||seconds===undefined)return '—';const n=Math.round(Math.abs(seconds)/60);return (seconds<0?'−':signed&&seconds>0?'+':'')+Math.floor(n/60)+'h'+String(n%60).padStart(2,'0');}
  function schedule(employee,override){
   const count=Number(employee.dias_trabalho_semana)||5;

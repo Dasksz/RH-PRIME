@@ -3,10 +3,11 @@ const person={id:'person',nome:'Teste',admissao:'01/01/2020',carga_horaria_seman
 const coverage=[{inicio:'2026-10-26',fim:'2026-11-01',sucesso:true}];
 const options={start:'2026-10-26',end:'2026-11-25',today:'2026-11-02',availableFrom:'2026-10-26'};
 function punches(durations=[468,588,528,528,528]){return durations.flatMap((minutes,i)=>{const date=P.add('2026-10-26',i),end=9*60+minutes;return [{data_hora:date+' 09:00:00',entrada_saida:'E',tipo_registro:'A',situacao:'Aprovado (Auto)'},{data_hora:date+' '+String(Math.floor(end/60)).padStart(2,'0')+':'+String(end%60).padStart(2,'0')+':00',entrada_saida:'S',tipo_registro:'A',situacao:'Aprovado (Auto)'}];});}
-test('ciclo 26 a 25 inclui virada de ano e abre novo ciclo após dia 25',()=>{
- assert.deepEqual(P.cycle('2026-10-25'),{start:'2026-09-26',end:'2026-10-25'});
- assert.deepEqual(P.cycle('2026-10-29'),{start:'2026-10-26',end:'2026-11-25'});
- assert.deepEqual(P.cycleMonth('2027-01'),{start:'2026-12-26',end:'2027-01-25'});
+test('ciclo segue o mês calendário, inclusive após dia 25',()=>{
+ assert.deepEqual(P.cycle('2026-10-25'),{start:'2026-10-01',end:'2026-10-31'});
+ assert.deepEqual(P.cycle('2026-10-29'),{start:'2026-10-01',end:'2026-10-31'});
+ assert.deepEqual(P.cycleMonth('2027-01'),{start:'2027-01-01',end:'2027-01-31'});
+ assert.deepEqual(P.cycleMonth('2028-02'),{start:'2028-02-01',end:'2028-02-29'});
 });
 test('menos uma hora num dia e mais uma em outro fecha 44h sem extra ou débito',()=>{
  const result=P.summarize(person,punches(),coverage,options),week=result.weeks[0];

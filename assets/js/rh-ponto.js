@@ -24,7 +24,7 @@ async function load(){
  const summarizeRange=(range)=>people.map(e=>P.summarize(e,marks.filter(m=>m.funcionario_id===e.id),consultations.filter(c=>c.funcionario_id===e.id),{...range,today,availableFrom:config.disponivel_desde,historyFrom:config.historico_desde,occurrences:occurrences.filter(o=>o.funcionario_id===e.id),override:overrides.find(o=>o.funcionario_id===e.id),holiday:RHHolidays.getHoliday,absences:absences.filter(a=>a.funcionario_id===e.id),vacations:vacations.filter(v=>v.rh_ferias_periodos?.funcionario_id===e.id)}));
  verifications=await fetchRows('rh_ponto_verificacoes','*',q=>q.gte('dia',first).lte('dia',last));
  summaries=summarizeRange(period).map(summary=>P.applyVerifications(summary,verifications));chartSummaries=summarizeRange({start:chartWeek,end:P.add(chartWeek,6)});
- $('periodLabel').textContent='Ciclo: '+fmt(period.start)+' a '+fmt(period.end)+' · Hoje: '+fmt(today)+' · Fuso: America/Sao_Paulo';
+ $('periodLabel').textContent='Período: '+fmt(period.start)+' a '+fmt(period.end)+' · Hoje: '+fmt(today)+' · Fuso: America/Sao_Paulo';
  const lastSuccess=consultations.filter(c=>c.sucesso&&c.inicio<=period.end&&c.fim>=period.start).map(c=>c.consultado_em).sort().at(-1);
  const failures=consultations.filter(c=>!c.sucesso&&c.inicio<=period.end&&c.fim>=period.start).length;
  $('lastSync').textContent=lastSuccess?'Última consulta concluída neste período: '+new Date(lastSuccess).toLocaleString('pt-BR')+'.':'Este período ainda não foi sincronizado.';
