@@ -194,6 +194,12 @@
       function AdminApp() {
         const [isAuthChecking, setIsAuthChecking] = useState(true);
         const [activeSection, setActiveSection] = useState("logs"); // "logs", "tables", "password"
+        const [reminderProfiles, setReminderProfiles] = useState([]);
+        const [reminderConfig, setReminderConfig] = useState({ enabled: false, recipient_profile_id: "", recipient_email: "" });
+        const [lastReminder, setLastReminder] = useState(null);
+        const [reminderLoading, setReminderLoading] = useState(false);
+        const [reminderSaving, setReminderSaving] = useState(false);
+        const [reminderMessage, setReminderMessage] = useState({ type: "", text: "" });
         const [logs, setLogs] = useState([]);
         const [selectedLogIds, setSelectedLogIds] = useState([]);
         const [logsLoading, setLogsLoading] = useState(true);
@@ -293,6 +299,50 @@
             fetchEmpresas();
           }
         }, [activeSection, selectedTableName]);
+
+        useEffect(() => {
+          if (activeSection !== "vales_lembrete") return;
+          let cancelled = false;
+          setReminderLoading(true);
+          Promise.all([
+            supabase.from("profiles").select("id,name,email,status").eq("status", "admin").order("name"),
+            supabase.from("rh_vales_lembrete_config").select("*").eq("id", true).maybeSingle(),
+            supabase.from("rh_vales_lembretes_enviados").select("competencia,recipient_email,status,total,quantidade,erro,attempted_at,sent_at").order("attempted_at", { ascending: false }).limit(1).maybeSingle()
+          ]).then(([profilesResult, configResult, historyResult]) => {
+            if (profilesResult.error) throw profilesResult.error;
+            if (configResult.error) throw configResult.error;
+            if (historyResult.error) throw historyResult.error;
+            if (cancelled) return;
+            const profiles = profilesResult.data || [];
+            const config = configResult.data || { enabled: false, recipient_profile_id: "", recipient_email: "" };
+            setReminderProfiles(profiles);
+            setReminderConfig({ ...config, recipient_profile_id: config.recipient_profile_id || "" });
+            setLastReminder(historyResult.data || null);
+            setReminderMessage({ type: "", text: "" });
+          }).catch((error) => {
+            if (!cancelled) setReminderMessage({ type: "error", text: error.message || "Não foi possível carregar a configuração do lembrete." });
+          }).finally(() => { if (!cancelled) setReminderLoading(false); });
+          return () => { cancelled = true; };
+        }, [activeSection]);
+
+        async function saveValeReminder() {
+          if (reminderSaving) return;
+          const profile = reminderProfiles.find((item) => item.id === reminderConfig.recipient_profile_id);
+          if (!profile || !profile.email) {
+            setReminderMessage({ type: "error", text: "Selecione um perfil de administrador com e-mail cadastrado." });
+            return;
+          }
+          setReminderSaving(true);
+          setReminderMessage({ type: "", text: "" });
+          try {
+            const { data, error } = await supabase.from("rh_vales_lembrete_config").update({ recipient_profile_id: profile.id, recipient_email: profile.email, enabled: !!reminderConfig.enabled }).eq("id", true).select().single();
+            if (error) throw error;
+            setReminderConfig({ ...data, recipient_profile_id: data.recipient_profile_id || "" });
+            setReminderMessage({ type: "success", text: "Configuração do lembrete salva." });
+          } catch (error) {
+            setReminderMessage({ type: "error", text: error.message || "Não foi possível salvar a configuração." });
+          } finally { setReminderSaving(false); }
+        }
 
         useEffect(() => {
           if (activeSection !== "jornada") return;
@@ -1027,6 +1077,7 @@
                 <a href="registros-ponto.html" className="px-3 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition-all">Registros de ponto</a>
                 <a href="treinamentos.html" className="px-3 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition-all">Treinamentos</a>
                 <a href="vales.html" className="px-3 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition-all">Vales</a>
+                <button onClick={() => setActiveSection("vales_lembrete")} className={`px-3 py-2 rounded-xl text-xs font-bold transition-all ${activeSection === "vales_lembrete" ? "bg-red-600 text-white shadow-md" : "text-slate-400 hover:text-white hover:bg-slate-800"}`}>Lembrete DP</button>
                 <a href="automacoes.html" className="px-3 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-white hover:bg-slate-800 transition-all">Automações</a>
                 <button
                   onClick={() => setActiveSection("logs")}
@@ -1107,6 +1158,31 @@
             <main className="flex-1 p-6 max-w-7xl w-full mx-auto space-y-6">
 <div className="rh-page-heading"><div><p className="eyebrow">Gestão e auditoria</p><h1>Administração</h1><p className="rh-page-description">Gerencie configurações, permissões e registros do sistema.</p></div></div>
               <RHAccessNotice client={supabase} onOpen={() => {setActiveSection("tables");setSelectedTableName("profiles");}} />
+              {activeSection === "vales_lembrete" && (
+                <section className="max-w-5xl mx-auto bg-slate-800/80 p-5 md:p-7 rounded-3xl border border-slate-700/80 shadow-xl space-y-5">
+                  <div className="flex items-start justify-between gap-4">
+                    <div><p className="text-[11px] font-black tracking-[.18em] uppercase text-teal-300 mb-2">Automação mensal</p><h2 className="text-xl md:text-2xl font-black text-white">Lembrete para enviar ao DP</h2><p className="text-sm text-slate-400 mt-1">Receba o Excel por e-mail no último dia útil, às 17h (horário de São Paulo).</p></div>
+                    <span className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-bold ${reminderConfig.enabled ? "bg-emerald-400/15 text-emerald-300" : "bg-slate-700 text-slate-300"}`}>{reminderConfig.enabled ? "Ativo" : "Desativado"}</span>
+                  </div>
+                  {reminderLoading ? <p className="text-sm text-slate-400">Carregando configurações…</p> : (
+                    <>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
+                        <label className="grid gap-2 text-xs font-bold text-slate-300">Administrador que receberá o e-mail
+                          <select value={reminderConfig.recipient_profile_id} onChange={(event) => setReminderConfig((current) => ({ ...current, recipient_profile_id: event.target.value }))} className="w-full min-h-11 px-3 rounded-xl bg-slate-900 border border-slate-700 text-sm text-slate-100">
+                            <option value="">Selecione um administrador</option>
+                            {reminderProfiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.name || profile.email} · {profile.email || "sem e-mail"}</option>)}
+                          </select>
+                        </label>
+                        <div className="grid gap-1 p-3 rounded-xl bg-slate-900/70 border border-slate-700"><span className="text-[10px] font-bold text-slate-400">Endereço atualizado pelo perfil</span><strong className="text-sm text-slate-100 break-all">{reminderProfiles.find((profile) => profile.id === reminderConfig.recipient_profile_id)?.email || "Selecione um perfil de administrador"}</strong></div>
+                        <label className="md:col-span-2 flex items-center gap-3 p-3 rounded-xl bg-slate-900/50 border border-slate-700 text-sm font-semibold text-slate-200"><input type="checkbox" checked={!!reminderConfig.enabled} onChange={(event) => setReminderConfig((current) => ({ ...current, enabled: event.target.checked }))} className="w-4 h-4 accent-teal-500" />Ativar lembrete com o relatório Excel anexado</label>
+                      </div>
+                      <p className="text-xs leading-relaxed text-slate-400">O e-mail do perfil selecionado recebe o lembrete e fica como endereço de resposta. Se o e-mail do perfil mudar, a configuração acompanha a alteração. O envio usa o remetente verificado configurado no serviço de e-mail do sistema.</p>
+                      {reminderMessage.text && <p role="status" className={`text-sm ${reminderMessage.type === "error" ? "text-red-300" : "text-emerald-300"}`}>{reminderMessage.text}</p>}
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"><p className="text-xs text-slate-400">{lastReminder ? <>Último envio: <strong className="text-slate-200">{{ enviado: "Enviado", falhou: "Falhou", sem_vales: "Sem parcelas na competência", desativado: "Desativado" }[lastReminder.status] || lastReminder.status}</strong> · {lastReminder.competencia?.slice(0, 7) || ""} · {lastReminder.sent_at || lastReminder.attempted_at ? new Date(lastReminder.sent_at || lastReminder.attempted_at).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" }) : ""}{lastReminder.recipient_email ? ` · ${lastReminder.recipient_email}` : ""}{lastReminder.erro ? ` · ${lastReminder.erro}` : ""}</> : "Nenhum lembrete enviado ainda."}</p><button type="button" onClick={saveValeReminder} disabled={reminderSaving} className="px-5 py-3 rounded-xl bg-teal-700 hover:bg-teal-600 disabled:opacity-50 text-white text-sm font-bold">{reminderSaving ? "Salvando…" : "Salvar configuração"}</button></div>
+                    </>
+                  )}
+                </section>
+              )}
               {/* SECTION 1: LOGS AUDIT & REVERSION */}
               {activeSection === "logs" && (
                 <div className="space-y-6 animate-fadeIn">
