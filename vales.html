@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#102c38">
+  <title>RH PRIME · Vales</title>
+  <link rel="icon" href="assets/images/LOGO_RH.jpeg">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="assets/css/rh-theme.css?v=20261030-headings">
+  <link rel="stylesheet" href="assets/css/vales.css?v=20261201-vales-final">
+  <script src="assets/js/rh-theme.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
+  <script src="assets/js/rh-core.js"></script>
+  <script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script>
+  <script src="assets/js/rh-navigation.js?v=20261201-vales"></script>
+  <script src="assets/js/rh-install.js"></script>
+</head>
+<body>
+  <rh-navigation active="vales"></rh-navigation>
+  <main class="vale-shell">
+    <p id="notice" class="notice" role="status">Verificando acesso…</p>
+    <div id="app" hidden>
+      <div class="vale-heading">
+        <div><p class="eyebrow">Descontos em folha</p><h1>Vales e multas</h1><p>Registre vales simples e acompanhe multas dos motoristas, da notificação ao parcelamento em folha.</p></div>
+        <button id="newVale" class="primary" type="button">＋ Novo lançamento</button>
+      </div>
+      <section class="vale-overview" aria-label="Resumo de descontos">
+        <article class="vale-kpi vale-kpi-current"><span>Competência selecionada</span><strong id="monthTotal">R$ 0,00</strong><small id="monthCount">0 parcelas pendentes</small></article>
+        <article class="vale-kpi"><span>Próximas competências</span><strong id="futureTotal">R$ 0,00</strong><small id="futureCount">0 parcelas futuras</small></article>
+        <article class="vale-kpi vale-kpi-total"><span>Total ainda a descontar</span><strong id="openTotal">R$ 0,00</strong><small id="openCount">0 parcelas pendentes</small></article>
+      </section>
+      <section class="vale-toolbar" aria-label="Filtros e relatório">
+        <label>Competência do relatório<input id="competence" type="month"></label>
+        <label>Buscar colaborador ou vale<input id="search" type="search" placeholder="Nome, descrição ou CPF"></label>
+        <label>Tipo<select id="typeFilter"><option value="todos">Todos os tipos</option><option value="vale">Vales</option><option value="multa">Multas</option><option value="outro">Outros</option></select></label>
+        <button id="refresh" class="secondary" type="button">Atualizar</button>
+        <button id="export" class="export" type="button">Baixar Excel</button>
+      </section>
+      <p class="vale-hint">A competência é o mês em que o desconto entra na folha. Ex.: competência novembro é descontada na folha de novembro, ainda que o pagamento da folha ocorra em dezembro. O Excel inclui as parcelas pendentes dessa competência.</p>
+      <section class="vale-section multa-alert" id="pendingTickets" hidden><div class="section-title"><div><h2>Multas aguardando boleto</h2><p>Notificações já registradas que ainda não entram no relatório de desconto.</p></div><span id="pendingTicketCount" class="count-badge">0 multas</span></div><div id="pendingTicketList" class="ticket-list"></div></section>
+      <section class="vale-section">
+        <div class="section-title"><div><h2>Parcelas da competência</h2><p id="competenceLabel"></p></div><span id="installmentCount" class="count-badge">0 itens</span></div>
+        <div class="table-wrap"><table><thead><tr><th>Colaborador</th><th>Vale / motivo</th><th>Tipo</th><th>Parcela</th><th>Valor</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="installments"></tbody></table></div>
+        <p id="noInstallments" class="empty" hidden>Nenhuma parcela nesta competência para os filtros selecionados.</p>
+      </section>
+      <section class="vale-section">
+        <div class="section-title"><div><h2>Vales e multas registradas</h2><p>Edite os dados, complete uma notificação quando o boleto chegar ou consulte os anexos.</p></div><span id="valeCount" class="count-badge">0 registros</span></div>
+        <div id="records" class="vale-records"></div>
+        <p id="noRecords" class="empty" hidden>Nenhum vale corresponde aos filtros.</p>
+      </section>
+      <section class="vale-reminder">
+        <div class="section-title"><div><p class="eyebrow">Automação mensal</p><h2>Lembrete para enviar ao DP</h2><p>Receba o Excel por e-mail no último dia útil, às 17h (horário de São Paulo).</p></div><span id="reminderStatus" class="status-pill">Desativado</span></div>
+        <div class="reminder-grid">
+          <label>Administrador que receberá o e-mail<select id="recipientProfile"></select></label>
+          <div class="recipient-preview"><span>Endereço atualizado pelo perfil</span><strong id="recipientEmail">—</strong></div>
+          <label class="reminder-toggle"><input id="reminderEnabled" type="checkbox"><span>Ativar lembrete com o relatório Excel anexado</span></label>
+          <button id="saveReminder" class="secondary" type="button">Salvar configuração</button>
+        </div>
+        <p class="vale-hint">O endereço do perfil master é o destinatário e endereço de resposta; o remetente deve ser um endereço verificado no Brevo. Se o e-mail do perfil mudar, o próximo lembrete acompanhará a alteração. Para habilitar o envio, configure <code>BREVO_API_KEY</code> e <code>BREVO_SENDER_EMAIL</code> em Supabase → Edge Functions → Secrets.</p>
+        <p id="lastReminder" class="reminder-last">Carregando histórico de envio…</p>
+      </section>
+      <footer class="vale-footer">Anexos de imagem ficam em armazenamento privado. O acesso a vales e multas é restrito a administradores.</footer>
+    </div>
+  </main>
+  <dialog id="valeDialog" aria-labelledby="formTitle">
+    <form id="valeForm" method="dialog">
+      <div class="dialog-heading"><div><p class="eyebrow">Cadastro de vale ou multa</p><h2 id="formTitle">Novo lançamento</h2></div><button id="closeDialog" class="icon-button" type="button" aria-label="Fechar">×</button></div>
+      <div class="form-grid">
+        <label class="wide"><span id="employeeLabel">Colaborador</span><select id="employee" required></select></label>
+        <label>Tipo<select id="type" required><option value="vale">Vale</option><option value="multa">Multa</option><option value="outro">Outro desconto</option></select></label>
+        <label class="wide"><span id="titleLabel">Nome do vale / motivo</span><input id="title" maxlength="120" required placeholder="Ex.: vale emergencial, multa de trânsito"></label>
+        <div id="multaFields" class="form-grid wide" hidden>
+          <label>Placa do veículo<input id="vehiclePlate" maxlength="10" placeholder="ABC1D23"></label>
+          <label>Data da infração<input id="infractionDate" type="date"></label>
+          <label>Número do auto de infração<input id="infractionNumber" maxlength="60" placeholder="Número impresso na notificação"></label>
+          <label>Código da infração<input id="infractionCode" maxlength="30" placeholder="Ex.: 745-50"></label>
+          <label class="wide">Situação da multa<select id="ticketStatus"><option value="aguardando_boleto">Notificação recebida · aguardando boleto</option><option value="aguardando_desconto">Boleto recebido · preparar desconto</option></select></label>
+        </div>
+        <div id="ticketNotice" class="form-hint wide" hidden>Registre os dados da notificação agora. Valor e parcelas podem ficar para depois; esta multa não será incluída no relatório de descontos até o boleto chegar e os dados de pagamento serem informados.</div>
+        <label id="amountField">Valor total<input id="amount" type="number" min="0.01" step="0.01" required placeholder="0,00"></label>
+        <label id="installmentsField">Número de parcelas<input id="installmentsTotal" type="number" min="1" max="120" step="1" value="1" required></label>
+        <label id="competenceField">Primeira competência da folha<input id="firstCompetence" type="month" required></label>
+        <label id="boletoField" class="wide" hidden>Boleto da multa (obrigatório para programar o desconto)<input id="boleto" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" capture="environment"><small>PDF, JPG, PNG ou WebP · até 10 MB · no celular, você pode fotografar o boleto</small></label>
+        <div id="boletoCurrent" class="attachment-current wide" hidden></div>
+        <label id="removeBoletoWrap" class="remove-attachment wide" hidden><input id="removeBoleto" type="checkbox"> Remover boleto atual</label>
+        <small id="competenceHelp" class="wide">Competência da folha a descontar, não o mês em que o salário será pago.</small>
+        <label class="wide">Observação (opcional)<textarea id="notes" maxlength="1000" rows="3" placeholder="Detalhes para conferência do RH ou DP"></textarea></label>
+        <label class="wide">Foto ou comprovante (opcional)<input id="attachment" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"><small>JPG, PNG ou WebP · até 10 MB · no celular, você pode tirar a foto na hora</small></label>
+        <div id="attachmentCurrent" class="attachment-current wide" hidden></div>
+        <label id="removeAttachmentWrap" class="remove-attachment wide" hidden><input id="removeAttachment" type="checkbox"> Remover foto atual</label>
+      </div>
+      <p id="formError" class="form-error" role="alert" hidden></p>
+      <div class="dialog-actions"><button id="cancelDialog" class="secondary" type="button">Cancelar</button><button id="saveVale" class="primary" type="submit">Salvar vale</button></div>
+    </form>
+  </dialog>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+  <script src="assets/js/vales.js?v=20261201-vales-final"></script>
+</body>
+</html>
