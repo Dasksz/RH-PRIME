@@ -146,7 +146,9 @@ function render(){
  const search=$('search').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase(),kind=$('situation').value;
  shown=summaries.filter(s=>(!employeeFilterId||s.employee.id===employeeFilterId)&&(!sector||s.employee.setor===sector)&&(!$('branch').value||s.employee.unidade===$('branch').value)&&($('includeLeft').checked||!s.employee.data_desligamento)&&(!search||(s.employee.nome+' '+(s.employee.cpf||'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().includes(search))&&(kind==='all'||kind==='pending'&&reviewTotal(s)>0||['missing','below','above'].includes(kind)&&(s.reviewCounts?.[kind]||0)>0||kind==='justified'&&s.justified>0||kind==='unjustified'&&s.unjustified>0||kind==='extra'&&s.extra>0||kind==='negative'&&s.negative>0));
  const sum=key=>shown.reduce((t,s)=>t+(key==='reviewCount'?reviewTotal(s):s[key]),0);
- const hasClosed=shown.some(s=>s.closedWeeks>0),net=hasClosed?sum('extra')-sum('negative'):sum('provisional');
+ const hasClosed=shown.some(s=>s.closedWeeks>0),extra=sum('extra'),net=hasClosed?extra-sum('negative'):sum('provisional');
+ $('overtimeValue').textContent=hasClosed?P.hours(extra):'—';
+ $('overtimeNote').textContent=hasClosed?'Horas do período após compensação semanal.':shown.length?'Sem semanas fechadas no período.':'Nenhum colaborador nos filtros selecionados.';
  $('balanceLabel').textContent=hasClosed?(net<0?'SALDO NEGATIVO ACUMULADO DA EQUIPE':net>0?'HORAS EXTRAS ACUMULADAS DA EQUIPE':'SALDO SEMANAL EQUILIBRADO'):'SALDO PARCIAL DA EQUIPE · EM APURAÇÃO';
  $('balanceValue').textContent=P.hours(net,true);$('balance').classList.toggle('debt',net<0);
  $('balanceDescription').textContent=(hasClosed?'Após compensação em semanas fechadas.':'Variação dos dias completos; ainda sujeita à compensação e ao fechamento semanal.')+' '+P.hours(sum('worked'))+' realizadas no ciclo.';
