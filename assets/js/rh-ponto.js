@@ -85,7 +85,7 @@ function renderDistribution(){
  const color=key=>'chart-color-'+(palette[key]??6),label=key=>sectorLabels[key]||key;
  $('distributionPeriod').textContent='Semana de '+fmt(chartWeek)+' a '+fmt(P.add(chartWeek,6));updateWeekControls();
  const peak=data.buckets.find(b=>b.total===data.maximum);
- makeCards($('distributionStats'),[['Total na semana',P.hours(data.total,true),'Acima da jornada diária'],['Dias com acréscimo',String(data.dates),'Datas com variação positiva'],['Maior acumulado',data.maximum?P.hours(data.maximum,true):'—',data.maximum?peak.label+' · nesta semana':'Sem variações positivas']]);
+ makeCards($('distributionStats'),[['Excedente diário na semana',P.hours(data.total,true),'Antes da compensação'],['Dias com acréscimo',String(data.dates),'Datas com variação positiva'],['Maior acumulado',data.maximum?P.hours(data.maximum,true):'—',data.maximum?peak.label+' · nesta semana':'Sem variações positivas']]);
  $('distributionEmpty').hidden=data.total>0;$('distributionEmpty').textContent='Nenhuma variação diária positiva confirmada para esta semana e estes filtros.';
  $('distributionPlot').hidden=!data.total;$('distributionLegend').hidden=!data.total;$('distributionData').hidden=!data.total;
  $('distributionPlot').setAttribute('aria-label','Variações positivas de '+fmt(chartWeek)+' a '+fmt(P.add(chartWeek,6))+', total '+P.hours(data.total)+'. Valores detalhados disponíveis abaixo.');
@@ -146,13 +146,20 @@ function render(){
  const search=$('search').value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase(),kind=$('situation').value;
  shown=summaries.filter(s=>(!employeeFilterId||s.employee.id===employeeFilterId)&&(!sector||s.employee.setor===sector)&&(!$('branch').value||s.employee.unidade===$('branch').value)&&($('includeLeft').checked||!s.employee.data_desligamento)&&(!search||(s.employee.nome+' '+(s.employee.cpf||'')).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().includes(search))&&(kind==='all'||kind==='pending'&&reviewTotal(s)>0||['missing','below','above'].includes(kind)&&(s.reviewCounts?.[kind]||0)>0||kind==='justified'&&s.justified>0||kind==='unjustified'&&s.unjustified>0||kind==='extra'&&s.extra>0||kind==='negative'&&s.negative>0));
  const sum=key=>shown.reduce((t,s)=>t+(key==='reviewCount'?reviewTotal(s):s[key]),0);
- const hasClosed=shown.some(s=>s.closedWeeks>0),extra=sum('extra'),net=hasClosed?extra-sum('negative'):sum('provisional');
- $('overtimeValue').textContent=hasClosed?P.hours(extra):'—';
- $('overtimeNote').textContent=hasClosed?'Horas do período após compensação semanal.':shown.length?'Sem semanas fechadas no período.':'Nenhum colaborador nos filtros selecionados.';
- $('balanceLabel').textContent=hasClosed?(net<0?'SALDO NEGATIVO ACUMULADO DA EQUIPE':net>0?'HORAS EXTRAS ACUMULADAS DA EQUIPE':'SALDO SEMANAL EQUILIBRADO'):'SALDO PARCIAL DA EQUIPE · EM APURAÇÃO';
- $('balanceValue').textContent=P.hours(net,true);$('balance').classList.toggle('debt',net<0);
- $('balanceDescription').textContent=(hasClosed?'Após compensação em semanas fechadas.':'Variação dos dias completos; ainda sujeita à compensação e ao fechamento semanal.')+' '+P.hours(sum('worked'))+' realizadas no ciclo.';
- $('balanceStats').replaceChildren(...[[shown.filter(s=>(hasClosed?s.extra-s.negative:s.provisional)>0).length,'Com saldo +'],[shown.filter(s=>(hasClosed?s.extra-s.negative:s.provisional)<0).length,'Com saldo −']].map(([value,label])=>{const box=node('div');box.append(node('strong',String(value)),node('span',label));return box;}));
+ const hasClosed=shown.some(s=>s.closedWeeks>0),extra=sum('extra'),negative=sum('negative');
+ const net=hasClosed?extra-negative:sum('provisional');
+ $('balanceLabel').textContent=hasClosed?'Saldo líquido das semanas fechadas':'Saldo parcial · Em apuração';
+ $('balanceValue').textContent=shown.length?P.hours(net,true):'—';$('balance').classList.toggle('debt',net<0);
+ const employeeBalance=s=>hasClosed?s.extra-s.negative:s.provisional;
+ const positiveCount=shown.filter(s=>employeeBalance(s)>0).length;
+ const negativeCount=shown.filter(s=>employeeBalance(s)<0).length;
+ $('balanceDescription').textContent=shown.length
+  ? positiveCount+' com saldo positivo · '+negativeCount+' com saldo negativo'
+  : 'Nenhum colaborador nos filtros selecionados.';
+ $('balanceStats').replaceChildren(...[
+  ['Horas extras',hasClosed?P.hours(extra):'—'],
+  ['Horas negativas',hasClosed?P.hours(-negative):'—']
+ ].map(([label,value])=>{const box=node('div');box.append(node('span',label),node('strong',value));return box;}));
  $('overviewStats').textContent=shown.length+' colaboradores · '+sum('reviewCount')+' dias para verificar · '+P.hours(sum('worked'))+' realizadas';
  $('cards').replaceChildren(...[['justificada','Faltas justificadas',sum('justified'),'Dias justificados pelo RH ou pelo corte de implantação'],['injustificada','Faltas injustificadas',sum('unjustified'),'Dias úteis sem ponto e sem justificativa cadastrada']].map(([kind,label,total,description])=>{const card=node('button',undefined,'card absence-kpi');card.type='button';card.setAttribute('aria-label',label+': '+total+' dias. Ver detalhes');card.append(node('span',label),node('strong',String(total)),node('span',description),node('span','Ver dias e colaboradores →','kpi-link'));card.onclick=()=>{absenceKind=kind;absenceDate=null;renderAbsences();$('absenceList').showModal();};return card;}));
  const reviewCard=node('button',undefined,'card review-kpi');reviewCard.type='button';reviewCard.setAttribute('aria-label','Dias para verificar: '+sum('reviewCount')+'. Ver alertas');reviewCard.append(node('span','Dias para verificar'),node('strong',String(sum('reviewCount'))),node('span','Faltas, marcações incompletas e diferença ≥ 30 min'),node('span','Ver alertas →','kpi-link'));reviewCard.onclick=()=>openReviews();$('cards').append(reviewCard);
