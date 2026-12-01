@@ -3,7 +3,7 @@
  * Execute instalarAutomacaoDriveRH uma vez e autorize o Google Drive.
  */
 function bancoDriveRH(resource,method,query,body) {
-  const allowed=['rh_automation_settings','rh_drive_links','funcionarios_epi','rpc/rh_claim_drive_with_choice','rpc/rh_request_folder_choice','rpc/rh_claim_existing_drive','rpc/rh_finish_drive'];
+  const allowed=['rh_automation_settings','rh_drive_links','rh_drive_archive_queue','funcionarios_epi','rpc/rh_claim_drive_with_choice','rpc/rh_request_folder_choice','rpc/rh_claim_existing_drive','rpc/rh_finish_drive'];
   if(!allowed.includes(resource)) throw Error('Recurso não permitido');
   const props=PropertiesService.getScriptProperties();
   const url=props.getProperty('SUPABASE_URL'), key=props.getProperty('SUPABASE_KEY');
