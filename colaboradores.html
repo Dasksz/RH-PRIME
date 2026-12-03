@@ -340,11 +340,37 @@
           .format(new Date(Date.UTC(2000, index, 1)))
       );
 
-      function criarPlanilhaColaboradores(xlsx, colaboradores) {
+      function criarPlanilhaColaboradores(xlsx, colaboradores, empresas) {
+        const normalizarLocal = (valor) => String(valor ?? "").normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "").trim().replace(/\s+/g, " ").toUpperCase();
+        const empresasPorId = new Map(empresas.map((empresa) => [String(empresa.id), empresa]));
+        const idsPorLocal = new Map();
+        for (const empresa of empresas) {
+          for (const nome of [empresa.nome, rotuloEmpresaFiltro(empresa)]) {
+            const local = normalizarLocal(nome);
+            if (!local) continue;
+            if (!idsPorLocal.has(local)) idsPorLocal.set(local, new Set());
+            idsPorLocal.get(local).add(String(empresa.id));
+          }
+        }
+        const cnpjDoRegistro = (item) => {
+          let id = String(item.empresa_id ?? "").trim();
+          if (!id) {
+            // Um cadastro antigo sem vínculo só pode usar um nome inequívoco; Unidade
+            // indica a lotação e não deve substituir o local de registro.
+            const ids = idsPorLocal.get(normalizarLocal(item.local_registro));
+            if (ids?.size !== 1) return "";
+            [id] = ids;
+          }
+          const cnpj = String(empresasPorId.get(id)?.cnpj ?? "").trim().toUpperCase().replace(/[.\/\-\s]/g, "");
+          return /^[A-Z0-9]{12}\d{2}$/.test(cnpj)
+            ? cnpj.replace(/^(..)(...)(...)(....)(..)$/, "$1.$2.$3/$4-$5")
+            : "";
+        };
         const texto = (valor) => valor == null ? "" : String(valor);
         const cabecalho = [
           "Matrícula / CPF", "Nome completo", "Situação", "Nascimento", "Idade (anos)",
-          "Função", "Setor", "Unidade", "Local de registro", "Farda", "Calça",
+          "Função", "Setor", "Unidade", "Local de registro", "CNPJ do local de registro", "Farda", "Calça",
           "Calçado", "Carga horária (h/mês)", "WhatsApp",
         ];
         const linhas = colaboradores.map((item) => [
@@ -357,6 +383,7 @@
           texto(item.setor),
           texto(item.unidade),
           texto(item.local_registro),
+          cnpjDoRegistro(item),
           texto(item.tamanho_farda),
           texto(item.calca),
           texto(item.calcado),
@@ -364,7 +391,7 @@
           texto(item.whatsapp),
         ]);
         const planilha = xlsx.utils.aoa_to_sheet([cabecalho, ...linhas]);
-        planilha["!cols"] = [20, 38, 14, 14, 15, 30, 24, 15, 36, 10, 10, 12, 23, 20]
+        planilha["!cols"] = [20, 38, 14, 14, 15, 30, 24, 15, 36, 25, 10, 10, 12, 23, 20]
           .map((wch) => ({ wch }));
         planilha["!autofilter"] = { ref: planilha["!ref"] };
         const arquivo = xlsx.utils.book_new();
@@ -840,7 +867,7 @@
           try {
             const xlsx = window.XLSX;
             if (!xlsx) throw new Error("Exportador de Excel não carregado.");
-            const arquivo = criarPlanilhaColaboradores(xlsx, colaboradoresFiltrados);
+            const arquivo = criarPlanilhaColaboradores(xlsx, colaboradoresFiltrados, empresas);
             xlsx.writeFile(arquivo, "colaboradores-" + filterStatus + "-" + RH.today() + ".xlsx");
           } catch (error) {
             console.error("Erro ao exportar colaboradores:", error);
