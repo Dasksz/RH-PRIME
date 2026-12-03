@@ -15,6 +15,7 @@
 
     <!-- Babel -->
     <script src="https://unpkg.com/@babel/standalone@7.23.6/babel.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
 
     <style>
       body {
@@ -339,6 +340,38 @@
           .format(new Date(Date.UTC(2000, index, 1)))
       );
 
+      function criarPlanilhaColaboradores(xlsx, colaboradores) {
+        const texto = (valor) => valor == null ? "" : String(valor);
+        const cabecalho = [
+          "Matrícula / CPF", "Nome completo", "Situação", "Nascimento", "Idade (anos)",
+          "Função", "Setor", "Unidade", "Local de registro", "Farda", "Calça",
+          "Calçado", "Carga horária (h/mês)", "WhatsApp",
+        ];
+        const linhas = colaboradores.map((item) => [
+          texto(formatarCPF(item.matricula || item.cpf) || item.cpf),
+          texto(item.nome),
+          item.isDesligado ? "Desligado" : "Ativo",
+          item.nascimento ? texto(formatarDataDisplay(item.nascimento)) : "",
+          item.idade ?? "",
+          texto(item.funcao),
+          texto(item.setor),
+          texto(item.unidade),
+          texto(item.local_registro),
+          texto(item.tamanho_farda),
+          texto(item.calca),
+          texto(item.calcado),
+          Number(item.carga_horaria || 220),
+          texto(item.whatsapp),
+        ]);
+        const planilha = xlsx.utils.aoa_to_sheet([cabecalho, ...linhas]);
+        planilha["!cols"] = [20, 38, 14, 14, 15, 30, 24, 15, 36, 10, 10, 12, 23, 20]
+          .map((wch) => ({ wch }));
+        planilha["!autofilter"] = { ref: planilha["!ref"] };
+        const arquivo = xlsx.utils.book_new();
+        xlsx.utils.book_append_sheet(arquivo, planilha, "Colaboradores");
+        return arquivo;
+      }
+
       function listarAniversariantes(colaboradores, empresas, mes, hoje = RH.today()) {
         const empresasPorId = new Map(empresas.map((empresa) => [String(empresa.id), rotuloEmpresaFiltro(empresa)]));
         return colaboradores.flatMap((colaborador) => {
@@ -638,6 +671,7 @@
         });
 
         const [formErro, setFormErro] = useState("");
+        const [erroExportacao, setErroExportacao] = useState("");
         const [isSubmitting, setIsSaving] = useState(false);
 
                 // Lock background scroll when any modal is open
@@ -799,6 +833,21 @@
           const value=item=>tableOrder.key==='funcao'?[(item.funcao||''),(item.setor||'')].join(' '):tableOrder.key==='unidade'?[(item.unidade||''),(item.local_registro||'')].join(' '):tableOrder.key==='tamanhos'?[(item.tamanho_farda||''),(item.calca||''),(item.calcado||'')].join(' '):tableOrder.key==='carga_horaria'?(item.carga_horaria||220):item[tableOrder.key];
           return colaboradoresFiltradosBase.slice().sort((a,b)=>RHTableSort.compare(value(a),value(b),tableOrder.type,tableOrder.direction));
         },[colaboradoresFiltradosBase,tableOrder]);
+        const exportacaoIndisponivel = isLoading || colaboradoresLoadError || !colaboradoresFiltrados.length;
+        function baixarExcelColaboradores() {
+          if (exportacaoIndisponivel) return;
+          setErroExportacao("");
+          try {
+            const xlsx = window.XLSX;
+            if (!xlsx) throw new Error("Exportador de Excel não carregado.");
+            const arquivo = criarPlanilhaColaboradores(xlsx, colaboradoresFiltrados);
+            xlsx.writeFile(arquivo, "colaboradores-" + filterStatus + "-" + RH.today() + ".xlsx");
+          } catch (error) {
+            console.error("Erro ao exportar colaboradores:", error);
+            setErroExportacao("Não foi possível baixar o Excel. Atualize a página e tente novamente.");
+          }
+        }
+
         const sortHeader=(key,label,type='text')=>{
           const active=tableOrder.key===key,direction=active&&tableOrder.direction==='ascending'?'descending':active?'ascending':type==='text'?'ascending':'descending';
           return <th data-sort-type={type} aria-sort={active?tableOrder.direction:'none'}><button type="button" className="rh-sort-heading" title={'Ordenar '+label+' em ordem '+(direction==='ascending'?'crescente':'decrescente')} onClick={()=>setTableOrder({key,type,direction})}>{label}<span className="rh-sort-arrow" aria-hidden="true">{active?(tableOrder.direction==='ascending'?'↑':'↓'):'↕'}</span></button></th>;
@@ -1128,6 +1177,15 @@
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={baixarExcelColaboradores}
+                    disabled={exportacaoIndisponivel}
+                    title={exportacaoIndisponivel ? "O relatório precisa de colaboradores na lista" : "Baixa os colaboradores dos filtros atuais"}
+                    className="bg-white border border-slate-200 font-bold text-sm px-5 py-3 rounded-xl shadow-sm hover:bg-slate-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    Baixar Excel
+                  </button>
                   <Aniversariantes
                     colaboradores={listaColaboradoresProcessada}
                     empresas={empresas}
@@ -1142,6 +1200,8 @@
                   </button>
                 </div>
               </div>
+
+              {erroExportacao && <p role="alert" className="text-red-700 text-sm">{erroExportacao}</p>}
 
               {/* Controles de Busca e Filtro */}
               <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col gap-4 items-stretch">
