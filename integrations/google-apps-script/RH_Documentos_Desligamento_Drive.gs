@@ -66,9 +66,14 @@ function importarDocumentoDesligamentoDriveRH(job,settings){
 function processarDocumentosDesligamentoDriveRH(){
  const lock=LockService.getScriptLock();if(!lock.tryLock(1000))return;
  try{
-  const settings=bancoDocumentoDesligamentoRH('rh_automation_settings','get','id=eq.true')[0];if(!settings)throw Error('Configuração das pastas do Drive indisponível');
+  let settings;
   for(let count=0;count<8;count++){
    const jobs=bancoDocumentoDesligamentoRH('rpc/rh_claim_scheduled_notice_drive','post','',{});if(!jobs.length)break;
+   // Se a configuração falhar, a reserva expira e a fila permite nova tentativa.
+   if(!settings){
+    settings=bancoDocumentoDesligamentoRH('rh_automation_settings','get','id=eq.true')[0];
+    if(!settings)throw Error('Configuração das pastas do Drive indisponível');
+   }
    const job=jobs[0];let result,error;
    try{result=importarDocumentoDesligamentoDriveRH(job,settings);}catch(e){error=String(e.message).slice(0,500);}
    bancoDocumentoDesligamentoRH('rpc/rh_finish_scheduled_notice_drive','post','',{p_id:job.id,p_kind:job.document_kind,p_revision:job.revision,p_file_id:result?.fileId||null,p_sha256:result?.sha256||null,p_error:error||null});
