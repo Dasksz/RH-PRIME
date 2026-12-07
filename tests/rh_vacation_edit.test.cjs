@@ -25,3 +25,15 @@ test('não grava edição sem justificativa nem sem concordância na antecipaç�
 test('novo lançamento continua usando o fluxo existente',async()=>{
  const f=fixture();f.ctx.launchForm(f.periods[0]);f.fields.inicio.value='2026-09-01';await f.submit();assert.equal(f.title,'Registrar férias por período aquisitivo');assert.equal(f.fields.motivo,undefined);assert.equal(f.calls[0].mutate[0],'lancamento');
 });
+
+test('provisão encerrada preenche o registro sem lançar o gozo automaticamente',async()=>{
+ const f=fixture();
+ f.ctx.launchForm(f.periods[0],null,{start:'2026-09-01',gozo:20,abono:10});
+ assert.equal(f.fields.inicio.value,'2026-09-01');
+ assert.equal(f.fields.dias_gozo.value,'20');
+ assert.equal(f.fields.dias_abono.value,'10');
+ assert.equal(f.calls.length,0);
+ await f.submit();
+ assert.equal(f.calls[0].mutate[1].status,'concluido');
+ assert.equal(f.nodes.completedPeriodDialog.open,false);
+});
