@@ -7,15 +7,15 @@
   <title>RH PRIME · Vales</title>
   <link rel="icon" href="assets/images/LOGO_RH.jpeg">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="assets/css/rh-theme.css?v=20261030-headings">
+  <link rel="stylesheet" href="assets/css/rh-theme.css?v=20261207-mobile">
   <link rel="stylesheet" href="assets/css/vales.css?v=20261201-vales-vehicles">
   <script src="assets/js/rh-theme.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.7/dist/umd/supabase.min.js"></script>
   <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script>
   <script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script>
-  <script src="assets/js/rh-navigation.js?v=20261201-vales"></script>
+  <script src="assets/js/rh-navigation.js?v=20261207-mobile"></script>
   <script src="assets/js/rh-install.js"></script>
-</head>
+<script defer src="assets/js/rh-mobile-records.js?v=20261207-mobile"></script></head>
 <body>
   <rh-navigation active="vales"></rh-navigation>
   <main class="vale-shell">
@@ -41,7 +41,7 @@
       <section class="vale-section multa-alert" id="pendingTickets" hidden><div class="section-title"><div><h2>Multas aguardando boleto</h2><p>Notificações já registradas que ainda não entram no relatório de desconto.</p></div><span id="pendingTicketCount" class="count-badge">0 multas</span></div><div id="pendingTicketList" class="ticket-list"></div></section>
       <section class="vale-section">
         <div class="section-title"><div><h2>Parcelas da competência</h2><p id="competenceLabel"></p></div><span id="installmentCount" class="count-badge">0 itens</span></div>
-        <div class="table-wrap"><table><thead><tr><th>Colaborador</th><th>Vale / motivo</th><th>Tipo</th><th>Parcela</th><th>Valor</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="installments"></tbody></table></div>
+        <div class="table-wrap"><table data-rh-mobile-records="cards"><thead><tr><th>Colaborador</th><th>Vale / motivo</th><th>Tipo</th><th>Parcela</th><th>Valor</th><th>Situação</th><th>Ação</th></tr></thead><tbody id="installments"></tbody></table></div>
         <p id="noInstallments" class="empty" hidden>Nenhuma parcela nesta competência para os filtros selecionados.</p>
       </section>
       <section class="vale-section">

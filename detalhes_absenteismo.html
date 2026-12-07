@@ -46,7 +46,7 @@
     </style>
       <link rel="stylesheet" href="assets/css/rh-responsive.css">
     <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261020f"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
-<link rel="stylesheet" href="assets/css/rh-theme.css?v=20261030-headings"><script src="assets/js/rh-theme.js"></script>
+<link rel="stylesheet" href="assets/css/rh-theme.css?v=20261207-mobile"><script src="assets/js/rh-theme.js"></script>
 <style>
   .rh-absence-action{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px}
   [data-rh-theme=dark] .rh-absence-action{background:transparent!important;border-color:transparent!important;color:var(--rh-muted)!important}
@@ -55,7 +55,7 @@
   .rh-absence-action:focus-visible{outline:2px solid #6fbaa9;outline-offset:2px}
   @media(max-width:767px),(pointer:coarse){.rh-absence-action{min-width:44px;min-height:44px}}
 </style>
-</head>
+<script defer src="assets/js/rh-mobile-records.js?v=20261207-mobile"></script></head>
   <body>
     <p style="max-width:1440px;margin:12px auto;padding:0 20px"><a href="registros-ponto.html" style="color:#128a77;font-weight:600">Registros de ponto · horas realizadas e compensação semanal</a></p><div id="root"></div>
 
@@ -754,7 +754,7 @@
               {/* Tabela de Absenteísmo */}
               <div className="bg-white shadow-sm border border-slate-200 rounded-xl overflow-hidden">
                 <div className="table-container">
-                  <table className="min-w-full divide-y divide-slate-200 text-xs">
+                  <table data-rh-mobile-records="all" className="min-w-full divide-y divide-slate-200 text-xs">
                     <thead className="bg-slate-50 sticky top-0 z-10 shadow-xs">
                       <tr>
                         <th className="px-6 py-4 text-left font-bold text-slate-500 uppercase">Funcionário</th>
