@@ -76,7 +76,7 @@
         <label id="removeBoletoWrap" class="remove-attachment wide" hidden><input id="removeBoleto" type="checkbox"> Remover boleto atual</label>
         <small id="competenceHelp" class="wide">Competência da folha a descontar, não o mês em que o salário será pago.</small>
         <label class="wide">Observação (opcional)<textarea id="notes" maxlength="1000" rows="3" placeholder="Detalhes para conferência do RH ou DP"></textarea></label>
-        <label class="wide">Comprovante (opcional)<input id="attachment" type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG ou WebP · até 10 MB</small></label>
+        <label class="wide">Comprovante (opcional)<input id="attachment" type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp"><small>PDF, JPG, PNG ou WebP · até 10 MB · arquivo salvo no Drive do RH</small></label>
         <div id="attachmentCurrent" class="attachment-current wide" hidden></div>
         <label id="removeAttachmentWrap" class="remove-attachment wide" hidden><input id="removeAttachment" type="checkbox"> Remover comprovante atual</label>
       </div>
@@ -100,6 +100,6 @@
     </form>
   </dialog>
   <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-  <script src="assets/js/vales.js?v=20261207-pdf-comprovante"></script>
+  <script src="assets/js/vales.js?v=20261207-drive-only"></script>
 </body>
 </html>
