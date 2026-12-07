@@ -1,0 +1,195 @@
+{
+  "name": "RH PRIME — Relatório mensal de férias",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "rh-prime-ferias-relatorio-mensal",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "7b77dd88-86ef-4f43-836b-17261c3ee125",
+      "name": "Receber agendamento",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "8c1871d3-cc24-4b38-afae-9113e4b5b5b0"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gcksbfstheavpfgcdndb.supabase.co/functions/v1/ferias-monthly-report",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({action:$json.body?.action,token:$json.body?.token}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "978c0c4e-f97f-4cb7-96ee-a00d3bd872cc",
+      "name": "Preparar relatório",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        250,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "operation": "equal",
+              "value2": "pronto"
+            }
+          ]
+        }
+      },
+      "id": "9555f605-86a6-49d3-a405-45d271e56e26",
+      "name": "PDF pronto",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        500,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "Chatting",
+        "operation": "Send File",
+        "session": "default",
+        "chatId": "={{ $json.chatId }}",
+        "file": "={{ JSON.stringify($json.file) }}",
+        "caption": "={{ $json.caption }}",
+        "requestOptions": {}
+      },
+      "id": "4f814b79-cf5c-4d63-be9c-28534b0f7c86",
+      "name": "Enviar PDF ao WhatsApp",
+      "type": "n8n-nodes-waha.WAHA",
+      "typeVersion": 202411,
+      "position": [
+        760,
+        -130
+      ],
+      "credentials": {
+        "wahaApi": {
+          "id": "peJjsLQh8i0DW9NC",
+          "name": "WAHA account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://gcksbfstheavpfgcdndb.supabase.co/functions/v1/ferias-monthly-report",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({action:'finish',token:$('Receber agendamento').first().json.body.token,accepted:!$json.error && !$json.data?.error && !!($json.id || $json.data?.id)}) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "210d880e-b813-4243-806a-2678a56a82e5",
+      "name": "Registrar resultado",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1020,
+        -130
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({status:$json.status}) }}",
+        "options": {}
+      },
+      "id": "500aebe8-9752-4f9b-a9e0-a08994347bda",
+      "name": "Responder ao Supabase",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        1260,
+        0
+      ]
+    }
+  ],
+  "connections": {
+    "Receber agendamento": {
+      "main": [
+        [
+          {
+            "node": "Preparar relatório",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar relatório": {
+      "main": [
+        [
+          {
+            "node": "PDF pronto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PDF pronto": {
+      "main": [
+        [
+          {
+            "node": "Enviar PDF ao WhatsApp",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder ao Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar PDF ao WhatsApp": {
+      "main": [
+        [
+          {
+            "node": "Registrar resultado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar resultado": {
+      "main": [
+        [
+          {
+            "node": "Responder ao Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "timezone": "America/Sao_Paulo"
+  }
+}
