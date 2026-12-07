@@ -104,30 +104,32 @@ async function pdf(report: Report) {
   return await doc.saveAsBase64();
 }
 
-async function setStatus(month: string, status: string) {
-  const result = await database("rh_ferias_pdf_envios?mes=eq." + month, {
-    method: "PATCH", body: JSON.stringify({ status, updated_at: new Date().toISOString() }),
-  });
-  if (!result.ok) throw Error("Não foi possível registrar o resultado do envio.");
-}
-
 Deno.serve(async request => {
   if (request.method !== "POST") return response({ error: "Método inválido." }, 405);
   try {
-    const auth = await list("rh_ferias_pdf_cron_auth?select=secret");
-    if (!auth[0]?.secret || request.headers.get("x-rh-cron-secret") !== auth[0].secret) {
+    const { action, token, accepted } = await request.json();
+    if (typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) {
       return response({ error: "Acesso negado." }, 401);
     }
-    const today = todayInBrazil();
-    if (Number(today.slice(-2)) > 3) return response({ status: "fora_da_janela" });
-    const url = Deno.env.get("RH_FERIAS_WHATSAPP_URL");
-    const key = Deno.env.get("RH_FERIAS_WHATSAPP_KEY");
-    const destination = Deno.env.get("RH_FERIAS_WHATSAPP_DESTINO");
-    if (!url?.startsWith("https://") || !key || !destination || !/^55\d{11}$/.test(destination)) {
-      return response({ error: "Integração WhatsApp pendente de configuração." }, 503);
+    const job = (await list("rh_ferias_pdf_dispatch?select=mes,destino,expires_at&token=eq." + token))[0];
+    if (!job || new Date(job.expires_at).getTime() <= Date.now()) {
+      return response({ error: "Acesso negado." }, 401);
     }
-    const month = reportWindow(today).start;
-    const previous = await list("rh_ferias_pdf_envios?select=status&mes=eq." + month);
+    if (action === "probe") return response({ status: "ok" });
+    if (action === "finish") {
+      if (typeof accepted !== "boolean") return response({ error: "Retorno inválido." }, 400);
+      const result = await database("rh_ferias_pdf_envios?mes=eq." + job.mes + "&token=eq." + token + "&status=eq.enviando", {
+        method: "PATCH", body: JSON.stringify({ status: accepted ? "enviado" : "verificar", updated_at: new Date().toISOString() }),
+      });
+      if (!result.ok) throw Error("Não foi possível registrar o resultado.");
+      return response({ status: accepted ? "enviado" : "verificar" });
+    }
+    if (action !== "claim") return response({ error: "Ação inválida." }, 400);
+    const today = todayInBrazil();
+    if (Number(today.slice(-2)) > 3 || job.mes !== reportWindow(today).start) {
+      return response({ status: "fora_da_janela" });
+    }
+    const previous = await list("rh_ferias_pdf_envios?select=status&mes=eq." + job.mes);
     if (previous.length) return response({ status: previous[0].status });
     const [employees, periods, launches, provisions] = await Promise.all([
       list("funcionarios_epi?select=id,nome,unidade,admissao&or=(data_desligamento.is.null,data_desligamento.gt." + today + ")&order=id"),
@@ -139,28 +141,17 @@ Deno.serve(async request => {
     const data = await pdf(report);
     const claim = await database("rh_ferias_pdf_envios?on_conflict=mes", {
       method: "POST", headers: { prefer: "resolution=ignore-duplicates,return=representation" },
-      body: JSON.stringify({ mes: month, status: "enviando" }),
+      body: JSON.stringify({ mes: job.mes, status: "enviando", token }),
     });
     if (!claim.ok) throw Error("Não foi possível reservar o envio.");
     if (!(await claim.json()).length) return response({ status: "ja_reservado" });
-    let accepted = false;
-    try {
-      const sent = await fetch(new URL("/api/sendFile", url), {
-        method: "POST", headers: { "content-type": "application/json", "X-Api-Key": key },
-        body: JSON.stringify({
-          session: Deno.env.get("RH_FERIAS_WHATSAPP_SESSAO") || "default",
-          chatId: destination + "@c.us",
-          caption: `Planejamento de férias de ${fmt(report.start)} a ${fmt(report.end)}.`,
-          file: { mimetype: "application/pdf", filename: "Planejamento_Ferias_" + month.slice(0,7) + ".pdf", data },
-        }),
-        signal: AbortSignal.timeout(25000),
-      });
-      accepted = sent.ok;
-    } finally {
-      await setStatus(month, accepted ? "enviado" : "verificar");
-    }
-    return response({ status: accepted ? "enviado" : "verificar" }, accepted ? 200 : 502);
+    return response({
+      status: "pronto",
+      chatId: job.destino + "@c.us",
+      caption: `Planejamento de férias de ${fmt(report.start)} a ${fmt(report.end)}.`,
+      file: { mimetype: "application/pdf", filename: "Planejamento_Ferias_" + job.mes.slice(0, 7) + ".pdf", data },
+    });
   } catch {
-    return response({ error: "O relatório não pôde ser enviado." }, 502);
+    return response({ error: "O relatório não pôde ser processado." }, 502);
   }
 });
