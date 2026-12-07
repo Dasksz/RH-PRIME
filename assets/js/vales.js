@@ -69,7 +69,24 @@
       const waiting=v.tipo==='multa'&&v.status_multa==='aguardando_boleto';
       const statusText=waiting?'Aguardando boleto':v.tipo==='multa'?'Boleto recebido · desconto programado':next?'Desconto programado':'Quitado';
       const vehicle=vehicleFor(v.placa_veiculo),infra=v.tipo==='multa'?'<p>Veículo <strong>'+esc(v.placa_veiculo||'—')+'</strong>'+(vehicle?.modelo?' · '+esc(vehicle.modelo):'')+' · infração em '+new Date(v.data_infracao+'T00:00:00').toLocaleDateString('pt-BR')+' · auto '+esc(v.numero_auto||'não informado')+' · código '+esc(v.codigo_infracao||'—')+'</p>':'';
-      return '<article class="vale-record"><div><h3>'+esc(v.tipo==='multa'?'Multa · '+v.titulo:v.titulo)+'</h3><p>'+esc(e.nome)+' · '+esc(e.cpf||'CPF não cadastrado')+(e.unidade?' · '+esc(e.unidade):'')+(e.funcao?' · '+esc(e.funcao):'')+'</p>'+infra+(waiting?'<p class="waiting-copy">Notificação registrada. Valor e parcelas serão preenchidos quando o boleto chegar.</p>':'<p>Total: <strong>'+money.format(Number(v.valor_total)||0)+'</strong> · '+v.qtd_parcelas+' parcela(s) · '+open.length+' pendente(s)</p>')+'<div class="record-meta"><span class="type-badge type-'+esc(v.tipo)+'">'+label+'</span><span class="count-badge">'+statusText+'</span>'+(next?'<span class="count-badge">Próxima competência: '+formatMonth(next.competencia)+'</span>':'')+(v.anexo_path?'<button class="vale-action" data-file="'+esc(v.id)+'" type="button">Ver comprovante</button>':'')+(v.boleto_path?'<button class="vale-action" data-boleto="'+esc(v.id)+'" type="button">Abrir boleto</button>':'')+'</div></div><div class="record-actions"><button class="vale-action" data-edit="'+esc(v.id)+'" type="button">'+(waiting?'Completar boleto':'Editar')+'</button><button class="vale-action danger" data-delete="'+esc(v.id)+'" type="button">Excluir</button></div></article>';
+      const summary=waiting?'':`<p><strong>${money.format(Number(v.valor_total)||0)}</strong> · ${v.qtd_parcelas} parcela(s) · ${open.length} pendente(s)</p>`;
+      return `<article class="vale-record">
+        <div class="record-heading"><h3>${esc(v.titulo)}</h3><span class="type-badge type-${esc(v.tipo)}">${label}</span></div>
+        <div class="record-details">
+          <p><strong>${esc(e.nome)}</strong> · ${esc(e.cpf||'CPF não cadastrado')}${e.unidade?' · '+esc(e.unidade):''}${e.funcao?' · '+esc(e.funcao):''}</p>
+          ${infra}${summary}
+        </div>
+        <div class="record-meta">
+          <span class="count-badge">${statusText}</span>
+          ${next?`<span class="record-competence">Próxima competência: ${formatMonth(next.competencia)}</span>`:''}
+        </div>
+        <div class="record-actions">
+          ${v.anexo_path?`<button class="vale-action" data-file="${esc(v.id)}" type="button">Ver comprovante</button>`:''}
+          ${v.boleto_path?`<button class="vale-action" data-boleto="${esc(v.id)}" type="button">Abrir boleto</button>`:''}
+          <button class="vale-action" data-edit="${esc(v.id)}" type="button">${waiting?'Completar boleto':'Editar'}</button>
+          <button class="vale-action danger" data-delete="${esc(v.id)}" type="button">Excluir</button>
+        </div>
+      </article>`;
     }).join('');
     const waitingTickets=vales.filter(v=>v.tipo==='multa'&&v.status_multa==='aguardando_boleto');
     $('pendingTickets').hidden=!waitingTickets.length;$('pendingTicketCount').textContent=waitingTickets.length+' multa(s)';

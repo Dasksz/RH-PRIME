@@ -85,3 +85,63 @@ body.rh-login .rh-theme-toggle:hover{background:var(--rh-soft)!important;color:v
 @media(max-width:640px){.rh-page-heading{align-items:flex-start;flex-direction:column;gap:16px;margin-bottom:24px}.rh-page-heading h1{font-size:28px!important}.rh-page-heading .eyebrow{margin-bottom:12px!important}}
 
 [data-rh-theme=dark] .rh-page-heading .eyebrow{color:#2dd4bf!important}
+
+
+/* Densidade do portal em telas estreitas. Os campos permanecem com 16 px no iOS. */
+@media screen and (max-width:767px){
+  html{-webkit-text-size-adjust:100%}
+  body{font-size:14px!important}
+  .rh-page-heading{gap:12px;margin-block:4px 16px}
+  body .vale-shell{margin-block:14px 30px}
+  body .vale-shell .vale-section{padding:12px}
+  body .vale-shell .vale-kpi{min-height:0;padding:12px}
+  body .vale-shell .vale-kpi strong{font-size:23px}
+  body .vale-heading{gap:9px}
+  body .vale-heading-actions{gap:6px}
+  body .kpi-overview .kpis>div{min-height:80px;padding:8px}
+  body .vacation-page-heading h2{font-size:22px}
+  body #completedPeriodDialog,body #historyDialog{max-width:calc(100% - 16px);padding:12px}
+  body #historyDialog .period-card{padding:10px}
+  .rh-page-heading h1,.rh-page-heading .title-line h1{font-size:25px!important;margin-bottom:8px!important}
+  .rh-page-heading .eyebrow{font-size:10px!important;margin-bottom:7px!important}
+  .rh-page-heading p:not(.eyebrow):not([hidden]){font-size:13px!important;line-height:1.45!important}
+  .rh-page-heading .back-link,.rh-page-heading .back{margin-bottom:8px}
+  body :is(input,select,textarea){font-size:16px!important}
+  main :is(h2,h3,h4),dialog :is(h2,h3,h4){overflow-wrap:anywhere}
+  main :is(th,td),dialog :is(th,td){overflow-wrap:anywhere}
+  main :is(.table-wrap,.table-scroll,.overflow-x-auto),dialog :is(.table-wrap,.table-scroll,.overflow-x-auto){max-width:100%;overscroll-behavior-inline:contain}
+  main button,dialog button{touch-action:manipulation}
+}
+.rh-mobile-table-sort{display:none}
+@media screen and (max-width:700px){
+  body .rh-mobile-table-sort{display:block;width:100%;min-width:0;margin-bottom:8px}
+  :root body table[data-rh-mobile-records]{display:block;width:100%;min-width:0;max-width:100%;border:0}
+  table[data-rh-mobile-records] thead{display:none}
+  table[data-rh-mobile-records] tbody{display:grid;gap:8px;width:100%;min-width:0}
+  :root body table[data-rh-mobile-records] tbody tr{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 10px;
+    width:100%;min-width:0;padding:10px;border:1px solid var(--rh-border);
+    border-radius:9px;
+  }
+  :root body table[data-rh-mobile-records] tbody td{
+    display:block;width:auto;min-width:0;max-width:none;padding:0;border:0;
+    white-space:normal;text-align:start;font-size:13px;line-height:1.4;overflow-wrap:anywhere;
+  }
+  table[data-rh-mobile-records] td[data-mobile-label]:not([data-mobile-label=""])::before{
+    content:attr(data-mobile-label);display:block;margin-bottom:2px;
+    color:var(--rh-muted);font-size:11px;font-weight:600;line-height:1.35;
+  }
+  table[data-rh-mobile-records] td[colspan],
+  table[data-rh-mobile-records] td:has(.table-actions),
+  table[data-rh-mobile-records] tbody td:first-child,
+  table[data-rh-mobile-records] tbody td:last-child{grid-column:1/-1}
+  table[data-rh-mobile-records="cards"] tbody td:nth-child(2){grid-column:1/-1}
+  table[data-rh-mobile-records] tbody td:first-child{box-shadow:none}
+  table[data-rh-mobile-records] td small{font-size:11px}
+  table[data-rh-mobile-records] :is(.table-actions,.row-actions,.actions){display:flex;flex-wrap:wrap;gap:6px}
+  table[data-rh-mobile-records] :is(button,a.action-link){min-height:40px;max-width:100%;white-space:normal}
+  table[data-rh-mobile-records] td :is(input,select,textarea){max-width:100%}
+}
+@media screen and (max-width:360px){
+  table[data-rh-mobile-records] tbody tr{gap:6px 8px;padding:8px}
+}
