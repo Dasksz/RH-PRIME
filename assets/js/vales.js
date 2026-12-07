@@ -5,7 +5,7 @@
   const client=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
   const $=id=>document.getElementById(id), bucket='rh-vales';
   const money=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
-  let employees=[],vales=[],installments=[],vehicles=[],activeUser=null,editing=null,editingVehicleId=null,selectedVehiclePlate=null,working=false;
+  let employees=[],vales=[],installments=[],vehicles=[],activeUser=null,editing=null,editingVehicleId=null,selectedVehiclePlate=null,working=false,draftValeId=null;
   const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const cents=value=>Math.round((Number(value)||0)*100);
   const formatMonth=value=>{const [y,m]=String(value||'').slice(0,7).split('-');if(!y||!m)return '';return new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(Number(y),Number(m)-1,1));};
@@ -77,7 +77,7 @@
   }
   function updateTypeFields(){const multa=$('type').value==='multa';$('multaFields').hidden=!multa;$('employeeLabel').textContent=multa?'Motorista responsável':'Colaborador';$('titleLabel').textContent=multa?'Descrição da multa':'Nome do vale / motivo';$('title').placeholder=multa?'Ex.: excesso de velocidade, estacionamento':'Ex.: vale emergencial';$('ticketNotice').hidden=!multa||$('ticketStatus').value!=='aguardando_boleto';const waiting=multa&&$('ticketStatus').value==='aguardando_boleto';$('amountField').hidden=waiting;$('installmentsField').hidden=waiting;$('competenceField').hidden=waiting;$('competenceHelp').hidden=waiting;$('boletoField').hidden=!multa||waiting;$('boletoCurrent').hidden=waiting||!editing?.boleto_path;$('removeBoletoWrap').hidden=waiting||!editing?.boleto_path;$('amount').required=!waiting;$('installmentsTotal').required=!waiting;$('firstCompetence').required=!waiting;$('boleto').required=multa&&!waiting&&!editing?.boleto_path;$('vehiclePlate').required=multa;$('vehicleModel').required=multa;}
   function openForm(id){
-    editing=id?vale(id):null;const f=$('valeForm');f.reset();$('formError').hidden=true;$('formTitle').textContent=editing?(editing.tipo==='multa'?'Editar multa':'Editar vale'):'Novo lançamento';$('saveVale').textContent=editing?'Salvar alterações':'Salvar lançamento';
+    editing=id?vale(id):null;draftValeId=editing?.id||crypto.randomUUID();const f=$('valeForm');f.reset();$('formError').hidden=true;$('formTitle').textContent=editing?(editing.tipo==='multa'?'Editar multa':'Editar vale'):'Novo lançamento';$('saveVale').textContent=editing?'Salvar alterações':'Salvar lançamento';
     $('employee').value=editing?.funcionario_id||'';$('employeeSearch').value=editing?person(editing.funcionario_id).nome:'';$('employeeOptions').hidden=true;$('employeeSearch').setAttribute('aria-expanded','false');
     $('type').value=editing?.tipo||'vale';$('title').value=editing?.titulo||'';$('amount').value=editing?.valor_total??'';$('installmentsTotal').value=editing?.qtd_parcelas||1;$('firstCompetence').value=(editing?.primeira_competencia||compDate(currentMonth())).slice(0,7);$('notes').value=editing?.observacao||'';$('attachment').value='';$('removeAttachment').checked=false;
     $('vehiclePlate').value=editing?.placa_veiculo||'';selectedVehiclePlate=editing?.placa_veiculo||null;$('vehicleModel').value=vehicleFor(editing?.placa_veiculo)?.modelo||'';$('vehicleOptions').hidden=true;$('vehiclePlate').setAttribute('aria-expanded','false');$('infractionDate').value=editing?.data_infracao||'';$('infractionNumber').value=editing?.numero_auto||'';$('infractionCode').value=editing?.codigo_infracao||'';$('ticketStatus').value=editing?.status_multa||'aguardando_boleto';$('boleto').value='';$('removeBoleto').checked=false;
@@ -98,31 +98,64 @@
     if(file.type&&file.type!=='application/octet-stream'&&file.type!==mime)throw Error('O conteúdo do arquivo não corresponde ao formato informado.');
     return {mime,ext};
   }
-  async function openFile(item){
-    if(!item?.anexo_path)throw Error('Este lançamento não tem comprovante anexado.');const tab=window.open('about:blank','_blank');if(tab)tab.opener=null;
-    try{const {data,error}=await client.storage.from(bucket).createSignedUrl(item.anexo_path,120);if(error||!data?.signedUrl)throw Error('Não foi possível abrir o comprovante.');if(tab)tab.location.href=data.signedUrl;else throw Error('Permita abrir uma nova aba para consultar o comprovante.');}catch(e){if(tab)tab.close();throw e;}
-  }
-  async function openBoleto(item){if(!item?.boleto_path)throw Error('Esta multa não tem boleto anexado.');const tab=window.open('about:blank','_blank');if(tab)tab.opener=null;try{const {data,error}=await client.storage.from(bucket).createSignedUrl(item.boleto_path,120);if(error||!data?.signedUrl)throw Error('Não foi possível abrir o boleto.');if(tab)tab.location.href=data.signedUrl;else throw Error('Permita abrir uma nova aba para consultar o boleto.');}catch(e){if(tab)tab.close();throw e;}}
-  async function saveVale(event){
-    event.preventDefault();if(working)return;$('formError').hidden=true;if(!$('employee').value){$('formError').textContent='Pesquise e selecione um colaborador na lista.';$('formError').hidden=false;$('employeeSearch').focus();return;}working=true;$('saveVale').disabled=true;let uploadedPath=null,uploadedBoletoPath=null,vehicleSaveWarning='';
+  const drivePath=path=>/^drive\/[0-9a-f]{64}$/.test(path||'');
+  async function openValeAttachment(item,kind){
+    const label=kind==='boleto'?'boleto':'comprovante',path=kind==='boleto'?item?.boleto_path:item?.anexo_path;
+    if(!path)throw Error('Este lançamento não tem '+label+' anexado.');
+    const tab=window.open('about:blank','_blank');if(!tab)throw Error('Permita abrir uma nova aba para consultar o '+label+'.');
+    tab.opener=null;
     try{
-      const id=editing?.id||crypto.randomUUID(),file=$('attachment').files[0],remove=$('removeAttachment').checked,boletoFile=$('boleto').files[0],removeBoleto=$('removeBoleto').checked;
+      let url;
+      if(drivePath(path)){
+        const {data,error}=await client.rpc('rh_vale_drive_open_id',{p_vale_id:item.id,p_kind:kind});
+        if(error||!(/^[A-Za-z0-9_-]{10,200}$/).test(data||''))throw Error('Não foi possível abrir o '+label+' no Drive.');
+        url='https://drive.google.com/file/d/'+data+'/view';
+      }else{
+        const {data,error}=await client.storage.from(bucket).createSignedUrl(path,120);
+        if(error||!data?.signedUrl)throw Error('Não foi possível abrir o '+label+'.');
+        url=data.signedUrl;
+      }
+      tab.location.href=url;
+    }catch(e){tab.close();throw e;}
+  }
+  const openFile=item=>openValeAttachment(item,'anexo'),openBoleto=item=>openValeAttachment(item,'boleto');
+  async function uploadValeAttachment(file,proof,valeId,employeeId,kind){
+    const bytes=new Uint8Array(await file.arrayBuffer());
+    const sha256=[...new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    let binary='';for(let p=0;p<bytes.length;p+=32768)binary+=String.fromCharCode(...bytes.subarray(p,p+32768));
+    const name=file.name.trim().slice(0,255).trim();
+    const {data,error}=await client.functions.invoke('vales-evidence',{body:{vale_id:valeId,funcionario_id:employeeId,
+      kind,name,mime:proof.mime,size:file.size,sha256,base64:btoa(binary)}});
+    if(error){
+      let why='';try{why=(await error.context.json()).error||'';}catch(_){}
+      throw Error(why||'Não foi possível salvar o '+(kind==='boleto'?'boleto':'comprovante')+' no Drive do RH.');
+    }
+    const d=data?.arquivo;
+    if(!d||!drivePath(d.path)||d.name!==name||d.mime!==proof.mime||d.size!==file.size)throw Error('O Drive não confirmou o arquivo. Selecione o mesmo arquivo para tentar de novo.');
+    return d;
+  }
+  async function saveVale(event){
+    event.preventDefault();if(working)return;$('formError').hidden=true;if(!$('employee').value){$('formError').textContent='Pesquise e selecione um colaborador na lista.';$('formError').hidden=false;$('employeeSearch').focus();return;}working=true;$('saveVale').disabled=true;let vehicleSaveWarning='';
+    try{
+      const id=draftValeId||editing?.id||crypto.randomUUID(),employeeId=$('employee').value,file=$('attachment').files[0],remove=$('removeAttachment').checked,boletoFile=$('boleto').files[0],removeBoleto=$('removeBoleto').checked;
       let attachment=editing?{path:editing.anexo_path,name:editing.anexo_nome,mime:editing.anexo_mime,size:editing.anexo_size}:{path:null,name:null,mime:null,size:null};
       let boleto=editing?{path:editing.boleto_path,name:editing.boleto_nome,mime:editing.boleto_mime,size:editing.boleto_size}:{path:null,name:null,mime:null,size:null};
       if(remove)attachment={path:null,name:null,mime:null,size:null};
       if(removeBoleto)boleto={path:null,name:null,mime:null,size:null};
-      if(file){const documentType=await validateAttachment(file);const path=id+'/'+crypto.randomUUID()+'.'+documentType.ext;const {error}=await client.storage.from(bucket).upload(path,file,{contentType:documentType.mime,upsert:false});if(error)throw Error('Não foi possível anexar o comprovante: '+error.message);uploadedPath=path;attachment={path,name:file.name.slice(0,255),mime:documentType.mime,size:file.size};}
-      if(boletoFile){const proof=await validateAttachment(boletoFile),path=id+'/boleto-'+crypto.randomUUID()+'.'+proof.ext;const {error}=await client.storage.from(bucket).upload(path,boletoFile,{contentType:proof.mime,upsert:false});if(error)throw Error('Não foi possível anexar o boleto: '+error.message);uploadedBoletoPath=path;boleto={path,name:boletoFile.name.slice(0,255),mime:proof.mime,size:boletoFile.size};}
       const multa=$('type').value==='multa',waiting=multa&&$('ticketStatus').value==='aguardando_boleto',value=waiting?null:Number($('amount').value);
       if(!waiting&&(!Number.isFinite(value)||value<=0||Math.abs(value*100-Math.round(value*100))>.00001))throw Error('Informe um valor válido com até duas casas decimais.');
-      if(multa&&!waiting&&!boleto.path)throw Error('Anexe o boleto da multa antes de programar o desconto em folha.');
-      const payload={p_id:id,p_funcionario_id:$('employee').value,p_titulo:$('title').value.trim(),p_tipo:$('type').value,p_valor_total:value,p_qtd_parcelas:waiting?0:Number($('installmentsTotal').value),p_primeira_competencia:waiting?null:compDate($('firstCompetence').value),p_observacao:$('notes').value.trim(),p_anexo_path:attachment.path,p_anexo_nome:attachment.name,p_anexo_mime:attachment.mime,p_anexo_size:attachment.size,p_placa_veiculo:multa?normalizePlate($('vehiclePlate').value):null,p_data_infracao:multa?$('infractionDate').value:null,p_numero_auto:multa?$('infractionNumber').value.trim():null,p_codigo_infracao:multa?$('infractionCode').value.trim():null,p_status_multa:multa?$('ticketStatus').value:null,p_boleto_path:multa&&!waiting?boleto.path:null,p_boleto_nome:multa&&!waiting?boleto.name:null,p_boleto_mime:multa&&!waiting?boleto.mime:null,p_boleto_size:multa&&!waiting?boleto.size:null};
+      if(multa&&!waiting&&!boleto.path&&!boletoFile)throw Error('Anexe o boleto da multa antes de programar o desconto em folha.');
+      const payload={p_id:id,p_funcionario_id:employeeId,p_titulo:$('title').value.trim(),p_tipo:$('type').value,p_valor_total:value,p_qtd_parcelas:waiting?0:Number($('installmentsTotal').value),p_primeira_competencia:waiting?null:compDate($('firstCompetence').value),p_observacao:$('notes').value.trim(),p_anexo_path:attachment.path,p_anexo_nome:attachment.name,p_anexo_mime:attachment.mime,p_anexo_size:attachment.size,p_placa_veiculo:multa?normalizePlate($('vehiclePlate').value):null,p_data_infracao:multa?$('infractionDate').value:null,p_numero_auto:multa?$('infractionNumber').value.trim():null,p_codigo_infracao:multa?$('infractionCode').value.trim():null,p_status_multa:multa?$('ticketStatus').value:null,p_boleto_path:multa&&!waiting?boleto.path:null,p_boleto_nome:multa&&!waiting?boleto.name:null,p_boleto_mime:multa&&!waiting?boleto.mime:null,p_boleto_size:multa&&!waiting?boleto.size:null};
+      if(editing&&editing.funcionario_id!==employeeId&&((drivePath(attachment.path)&&!file)||(multa&&!waiting&&drivePath(boleto.path)&&!boletoFile)))
+        throw Error('Ao mudar o colaborador, reanexe os documentos já salvos no Drive para que fiquem na pasta correta, ou desvincule os que não se aplicam.');
+      const docType=file?await validateAttachment(file):null;
+      const boletoType=multa&&!waiting&&boletoFile?await validateAttachment(boletoFile):null;
+      if(docType){attachment=await uploadValeAttachment(file,docType,id,employeeId,'anexo');Object.assign(payload,{p_anexo_path:attachment.path,p_anexo_nome:attachment.name,p_anexo_mime:attachment.mime,p_anexo_size:attachment.size});}
+      if(boletoType){boleto=await uploadValeAttachment(boletoFile,boletoType,id,employeeId,'boleto');Object.assign(payload,{p_boleto_path:boleto.path,p_boleto_nome:boleto.name,p_boleto_mime:boleto.mime,p_boleto_size:boleto.size});}
       const saved=await client.rpc('rh_save_vale_multa',payload);if(saved.error)throw saved.error;
       if(multa){const modelUpdate=await client.from('rh_vales').update({modelo_veiculo:$('vehicleModel').value.trim()}).eq('id',id).select();if(modelUpdate.error)vehicleSaveWarning=' A multa foi salva, mas não foi possível atualizar o catálogo de veículos: '+modelUpdate.error.message;}
-      if(editing?.anexo_path&&editing.anexo_path!==attachment.path){const {error}=await client.storage.from(bucket).remove([editing.anexo_path]);if(error)notify('Vale salvo, mas o comprovante anterior não pôde ser removido: '+error.message,true);}
-      const savedBoletoPath=multa&&!waiting?boleto.path:null;if(editing?.boleto_path&&editing.boleto_path!==savedBoletoPath){const {error}=await client.storage.from(bucket).remove([editing.boleto_path]);if(error)notify('Registro salvo, mas o boleto anterior não pôde ser removido: '+error.message,true);}
       $('valeDialog').close();await refresh();if(vehicleSaveWarning)notify(vehicleSaveWarning.trim(),true);else if(multa&&waiting)notify('Notificação registrada como aguardando boleto.');else notify(editing?'Lançamento atualizado.':multa?'Multa recebida e parcelas programadas.':'Vale cadastrado.');
-    }catch(error){if(uploadedPath)await client.storage.from(bucket).remove([uploadedPath]);if(uploadedBoletoPath)await client.storage.from(bucket).remove([uploadedBoletoPath]);$('formError').textContent=error.message||'Não foi possível salvar o lançamento.';$('formError').hidden=false;}
+    }catch(error){$('formError').textContent=error.message||'Não foi possível salvar o lançamento.';$('formError').hidden=false;}
     finally{working=false;$('saveVale').disabled=false;}
   }
   async function toggleInstallment(id){if(working)return;working=true;try{const row=installments.find(i=>i.id===id);if(!row)return;const next=row.status==='descontado'?'pendente':'descontado';const q=client.from('rh_vale_parcelas').update({status:next,descontado_em:next==='descontado'?new Date().toISOString():null}).eq('id',id).select();await RH.result(q,true);await refresh();notify(next==='descontado'?'Parcela marcada como descontada.':'Parcela voltou para pendente.');}catch(error){notify(error.message||'Não foi possível atualizar a parcela.',true);}finally{working=false;}}
@@ -132,7 +165,7 @@
   async function saveVehicle(event){event.preventDefault();if(working)return;working=true;$('saveVehicle').disabled=true;$('vehicleFormError').hidden=true;const wasEditing=!!editingVehicleId;try{const plate=normalizePlate($('manageVehiclePlate').value),model=$('manageVehicleModel').value.trim();if(!plate)throw Error('Informe a placa do veículo.');if(!model)throw Error('Informe o modelo do veículo.');const fields={placa:plate,modelo:model,updated_at:new Date().toISOString()},result=editingVehicleId?await client.from('rh_veiculos').update(fields).eq('id',editingVehicleId).select().single():await client.from('rh_veiculos').insert(fields).select().single();if(result.error)throw result.error;resetVehicleForm();await refresh();renderVehicleManager();notify(wasEditing?'Veículo atualizado.':'Veículo cadastrado.');}catch(error){$('vehicleFormError').textContent=error.message||'Não foi possível salvar o veículo.';$('vehicleFormError').hidden=false;}finally{working=false;$('saveVehicle').disabled=false;}}
   function editVehicle(id){const item=vehicles.find(vehicle=>vehicle.id===id);if(!item)return;editingVehicleId=item.id;$('manageVehiclePlate').value=item.placa;$('manageVehicleModel').value=item.modelo||'';$('vehicleFormError').hidden=true;$('saveVehicle').textContent='Salvar veículo';$('cancelVehicleEdit').hidden=false;$('manageVehiclePlate').focus();}
   async function deleteVehicle(id){const item=vehicles.find(vehicle=>vehicle.id===id);if(!item||!confirm('Excluir '+item.placa+' · '+(item.modelo||'modelo não informado')+' do cadastro de veículos? Multas já registradas manterão a placa.'))return;try{const result=await client.from('rh_veiculos').delete().eq('id',id).select();await RH.result(result,true);if(editingVehicleId===id)resetVehicleForm();await refresh();renderVehicleManager();notify('Veículo excluído do cadastro.');}catch(error){notify(error.message||'Não foi possível excluir o veículo.',true);}}
-  async function deleteVale(id){const v=vale(id);if(!v||!confirm('Excluir “'+v.titulo+'” e todas as parcelas? Esta ação não pode ser desfeita.'))return;try{await RH.result(client.from('rh_vales').delete().eq('id',id).select(),true);if(v.anexo_path){const {error}=await client.storage.from(bucket).remove([v.anexo_path]);if(error)notify('Registro excluído, mas o comprovante não pôde ser removido: '+error.message,true);}await refresh();notify('Vale excluído.');}catch(error){notify(error.message||'Não foi possível excluir o vale.',true);}}
+  async function deleteVale(id){const v=vale(id);if(!v||!confirm('Excluir “'+v.titulo+'” e todas as parcelas? Esta ação não pode ser desfeita.'))return;try{await RH.result(client.from('rh_vales').delete().eq('id',id).select(),true);await refresh();notify('Vale excluído.');}catch(error){notify(error.message||'Não foi possível excluir o vale.',true);}}
   function exportExcel(){
     if(!window.XLSX){notify('Não foi possível carregar o gerador de Excel. Atualize a página e tente novamente.',true);return;}
     const month=selectedMonth(),date=compDate(month),rows=installments.filter(i=>i.competencia===date&&i.status==='pendente').sort((a,b)=>person(vale(a.vale_id)?.funcionario_id).nome.localeCompare(person(vale(b.vale_id)?.funcionario_id).nome,'pt-BR'));
