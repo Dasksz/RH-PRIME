@@ -23,6 +23,87 @@
    actions.append(buttons);row.append(date,name,el('td',t.modalidade),el('td',Number(t.carga_horaria)+'h'),status,actions);$('rows').append(row);
   }if(!list.length){const cell=el('td','Nenhum treinamento nestes filtros.');cell.colSpan=6;const row=el('tr');row.append(cell);$('rows').append(row);}
  }
+ function attendanceDate(training,stage){
+  return sessions(training).length===1&&training.data_realizacao?training.data_realizacao:stage.data;
+ }
+ function nearbyTrainings(today){
+  const dayNumber=date=>Date.parse(date+'T00:00:00Z')/86400000;
+  const center=dayNumber(today);
+  return trainings.map(training=>({training,dates:sessions(training)
+   .map(stage=>attendanceDate(training,stage))
+   .filter(date=>Math.abs(dayNumber(date)-center)<=10).sort()}))
+   .filter(item=>item.dates.length)
+   .sort((a,b)=>a.dates[0].localeCompare(b.dates[0])||a.training.nome.localeCompare(b.training.nome,'pt-BR'));
+ }
+ $('attendance').onclick=()=>{
+  const list=nearbyTrainings(RH.today());
+  const select=$('attendanceTraining');
+  select.replaceChildren(new Option('Selecione um treinamento',''),...list.map(({training,dates})=>
+   new Option(training.nome+' · '+dates.map(fmt).join(', ')+' · '+training.modalidade,training.id)));
+  $('attendanceError').textContent='';
+  $('attendanceEmpty').hidden=!!list.length;
+  select.disabled=!list.length;
+  $('attendanceGenerate').disabled=!list.length;
+  $('attendanceDialog').showModal();
+ };
+ $('attendanceForm').onsubmit=event=>{
+  event.preventDefault();
+  if(busy)return;
+  const training=nearbyTrainings(RH.today()).find(item=>item.training.id===$('attendanceTraining').value)?.training;
+  if(!training){$('attendanceError').textContent='Selecione um treinamento disponível.';return;}
+  const printTab=window.open('about:blank','_blank');
+  if(printTab)printTab.opener=null;
+  action(async()=>{
+   try{
+    await downloadAttendance(training,printTab);
+    $('attendanceDialog').close();
+    message(printTab&&!printTab.closed?'Lista de presença baixada e aberta para impressão.':'Lista de presença baixada. Abra o PDF baixado para imprimir.');
+   }catch(error){printTab?.close();throw error;}
+  },'attendanceError');
+ };
+ async function downloadAttendance(training,printTab){
+  if(typeof html2pdf!=='function'||!window.RHFichaPadrao)throw Error('O gerador de PDF não carregou. Atualize a página.');
+  const stages=sessions(training),host=el('div'),documentPages=el('div',undefined,'attendance-document');
+  const companyNames=companies.filter(company=>(training.empresas||[]).includes(company.id)).map(company=>company.nome);
+  host.style.cssText='position:fixed;left:-12000px;top:0;width:760px;';
+  for(const [index,stage] of stages.entries()){
+   const date=attendanceDate(training,stage);
+   const page=el('section');page.setAttribute('data-ficha-pagina','');
+   const heading=el('div',undefined,'attendance-heading');
+   heading.append(el('p','RH PRIME · Segurança do Trabalho'),el('h2','Lista de presença'),el('h3',training.nome));
+   page.append(heading,el('p',[
+    fmt(date),stage.horas+'h',training.modalidade,
+    stages.length>1?'Etapa '+(index+1)+' de '+stages.length:''
+   ].filter(Boolean).join(' · ')));
+   if(companyNames.length)page.append(el('p','Empresas: '+companyNames.join(' · ')));
+   if(training.publico_alvo)page.append(el('p','Público-alvo: '+training.publico_alvo));
+   page.append(el('p','Instrutor(a): ______________________________________________'));
+   const table=el('table'),head=el('tr'),body=el('tbody');
+   for(const label of ['Nº','Nome completo','Assinatura']){
+    const cell=el('th',label);cell.scope='col';head.append(cell);
+   }
+   const thead=el('thead');thead.append(head);
+   for(let number=1;number<=20;number++){
+    const row=el('tr');row.append(el('td',String(number)),el('td'),el('td'));body.append(row);
+   }
+   table.append(thead,body);page.append(table);documentPages.append(page);
+  }
+  const slug=training.nome.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/gi,'_').replace(/^_|_$/g,'').slice(0,80);
+  const date=attendanceDate(training,stages[0]);
+  host.append(documentPages);document.body.append(host);
+  try{
+   await RHFichaPadrao.savePdf(documentPages,{
+    margin:10,filename:'Lista_Presenca_'+(slug||'Treinamento')+'_'+date+'.pdf',
+    image:{type:'jpeg',quality:.98},html2canvas:{scale:2,backgroundColor:'#fff'},
+    jsPDF:{unit:'mm',format:'a4',orientation:'portrait'}
+   },pdf=>{
+    if(!printTab||printTab.closed)return;
+    const url=URL.createObjectURL(pdf.output('blob'));
+    printTab.location.replace(url);
+    window.setTimeout(()=>URL.revokeObjectURL(url),60000);
+   });
+  }finally{host.remove();}
+ }
  function save(t){const parts=sessions(t);if(parts.some(p=>!working(p.data)))throw Error('Escolha uma data de segunda a sexta-feira para cada etapa.');if(parts.some((p,i)=>i>0&&p.data<=parts[i-1].data))throw Error('Cada etapa deve ocorrer em um dia posterior à anterior.');return RH.result(client.rpc('rh_save_training',{payload:{operacao_id:crypto.randomUUID(),id:t.id||null,versao:t.versao||null,nome:t.nome,data_programada:t.data_programada,status:t.status||'agendado',data_realizacao:t.data_realizacao||null,modalidade:t.modalidade,carga_horaria:Number(t.carga_horaria),publico_alvo:t.publico_alvo||'',observacoes:t.observacoes||'',empresas:t.empresas,etapas:sessions(t)}}),true);}
  function openEditor(t){editing=t;$('editForm').reset();$('editError').textContent='';$('editorTitle').textContent=t?'Editar treinamento':'Incluir treinamento';$('name').value=t?.nome||'';$('date').value=t?.data_programada||'';$('mode').value=t?.modalidade||'Online';$('hours').value=t?.carga_horaria||1;$('audience').value=t?.publico_alvo||'';$('notes').value=t?.observacoes||'';$('companies').replaceChildren(...companies.map(c=>{const label=el('label'),check=el('input');check.type='checkbox';check.value=c.id;check.checked=(t?.empresas||[4,5,6]).includes(c.id);label.append(check,el('span',c.nome+(c.cnpj?' · '+c.cnpj:'')));return label;}));buildSessions(t?sessions(t):null);$('editor').showModal();}
  function buildSessions(existing){const total=Number($('hours').value),date=$('date').value;$('sessionDates').replaceChildren();if(!total||!date)return;let remaining=total,current=date;const parts=existing||[];for(let i=0;remaining>0&&i<250;i++){const hours=editing?.dia_integral?remaining:Math.min(4,remaining),label=el('label','Etapa '+(i+1)+' · '+hours+'h'),input=el('input');input.type='date';input.required=true;input.value=parts[i]?.data||current;input.dataset.hours=hours;input.setAttribute('aria-label','Data da etapa '+(i+1));input.onchange=()=>{if(i===0)$('date').value=input.value;};label.append(input);$('sessionDates').append(label);remaining=Math.round((remaining-hours)*100)/100;current=nextDay(input.value);}if(editing?.dia_integral)$('sessionDates').append(el('p','Operador de empilhadeira: realizado em um único dia.','small muted'));}
@@ -50,5 +131,5 @@
   const names=companies.filter(c=>list.some(t=>t.empresas.includes(c.id))).map(c=>escape(c.nome)+(c.cnpj?' · CNPJ '+escape(c.cnpj):'')).join('<br>');page.innerHTML='<h1 style="font-size:24px;margin:0 0 4px;color:#17343f">PRIME RH · Cronograma de treinamentos</h1><p style="color:#36525e;margin:0 0 12px">Segurança do Trabalho · '+fmt(list[0].data_programada)+' a '+fmt(list[list.length-1].data_programada)+'</p><p style="font-size:10px;margin:0 0 18px;color:#36525e">'+names+'</p><table style="width:100%;min-width:0;border-collapse:collapse"><thead><tr>'+['Data / dia','Treinamento','Modalidade','Carga','Público-alvo','Situação'].map(s=>'<th style="background:#e5eff0!important;color:#17343f!important;font-size:10px;text-align:left;padding:9px 7px">'+s+'</th>').join('')+'</tr></thead><tbody>'+list.map(t=>'<tr style="break-inside:avoid">'+[escape(fmt(t.data_programada))+'<br><span style="font-size:9px">'+escape(day(t.data_programada))+'</span>',escape(t.nome),escape(t.modalidade),Number(t.carga_horaria)+'h',escape(t.publico_alvo),t.status==='concluido'?'Concluído<br>'+fmt(t.data_realizacao):'Agendado'].map((s,i)=>'<td style="padding:6px 7px;border-bottom:1px solid #dce5e9!important;color:#17343f!important;background:white!important;font-size:'+(i===4?'10':'11')+'px;vertical-align:top;'+(i===0?'width:110px;':'')+'">'+s+'</td>').join('')+'</tr>').join('')+'</tbody></table><p style="font-size:9px;color:#526e7b;margin-top:16px">Emitido em '+fmt(RH.today())+' · Etapas de até 4 horas em dias úteis. Operador de empilhadeira: 8 horas em um dia, conforme programação. As datas podem ser ajustadas conforme a operação.</p>';
   // Preserve o viewport real: mudar sua largura no clone desloca o relatório centralizado e corta a coluna de datas.
   host.append(page);document.body.append(host);try{await html2pdf().set({margin:8,filename:'Cronograma_Treinamentos_'+list[0].data_programada+'_'+list[list.length-1].data_programada+'.pdf',image:{type:'jpeg',quality:.98},html2canvas:{scale:2,backgroundColor:'#ffffff',windowWidth:window.innerWidth,windowHeight:window.innerHeight},jsPDF:{unit:'mm',format:'a4',orientation:'landscape'},pagebreak:{mode:['css','legacy'],avoid:'tr'}}).from(page).toCanvas().get('canvas').then(canvas=>{const context=canvas.getContext('2d'),pixels=context.getImageData(0,0,canvas.width,canvas.height).data;let bottom=canvas.height-1;outer:for(;bottom>=0;bottom--){for(let x=8;x<canvas.width-8;x++){const i=(bottom*canvas.width+x)*4;if(pixels[i+3]>10&&(pixels[i]<240||pixels[i+1]<240||pixels[i+2]<240))break outer;}}const height=Math.min(canvas.height,bottom+24);if(height>0&&height<canvas.height){const copy=document.createElement('canvas');copy.width=canvas.width;copy.height=height;copy.getContext('2d').drawImage(canvas,0,0);canvas.height=height;canvas.getContext('2d').drawImage(copy,0,0);}}).save();message('PDF gerado com os filtros selecionados.');}finally{host.remove();}});
- (async()=>{try{const p=await RH.profile(client);admin=p.status==='admin';companies=await RH.fetchAll(client,'empresas','id,nome,cnpj');$('new').hidden=!admin;await load();$('app').hidden=false;$('pdf').disabled=false;message('');RH.watch(client,['rh_trainings'],()=>{if(!busy)load().catch(e=>message(e.message,true));});}catch(e){message(e.message,true);}})();
+ (async()=>{try{const p=await RH.profile(client);admin=p.status==='admin';companies=await RH.fetchAll(client,'empresas','id,nome,cnpj');$('new').hidden=!admin;await load();$('app').hidden=false;$('pdf').disabled=false;$('attendance').disabled=false;message('');RH.watch(client,['rh_trainings'],()=>{if(!busy)load().catch(e=>message(e.message,true));});}catch(e){message(e.message,true);}})();
 })();
