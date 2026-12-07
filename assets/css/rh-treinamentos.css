@@ -7,7 +7,7 @@
 html[data-rh-theme=dark] .badge:not(.done):not(.late){background:#28505d;color:#e5f5fc}
 
 /* The PDF is rendered inside the application, including in dark mode. */
-.attendance-document{--rh-panel:#fff;--rh-border:#69818a;color-scheme:light;width:760px;padding:12px;background:#fff;color:#17343f;font:15px/1.35 Arial,sans-serif}
+.attendance-document{--rh-panel:#fff;--rh-border:#69818a;color-scheme:light;width:100%;box-sizing:border-box;padding:12px;background:#fff;color:#17343f;font:15px/1.35 Arial,sans-serif}
 .attendance-document .attendance-heading{border-bottom:2px solid #137c70;padding-bottom:10px;margin-bottom:12px}
 .attendance-document h2{font-size:28px;margin:0 0 4px}
 .attendance-document h3{font-size:18px;margin:0;overflow-wrap:anywhere}
@@ -17,5 +17,5 @@ html[data-rh-theme=dark] .badge:not(.done):not(.late){background:#28505d;color:#
 .attendance-document th{background:#e7f4f1}
 .attendance-document td{height:36px}
 .attendance-document tbody tr:last-child td{border:1px solid #69818a}
-.attendance-document :is(th,td):first-child{width:7%;text-align:center}
-.attendance-document th:nth-child(2){width:51%}
+.attendance-document :is(th,td):first-child{width:43%;text-align:left}
+.attendance-document th:nth-child(2){width:22%}
