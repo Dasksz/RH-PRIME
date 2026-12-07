@@ -105,7 +105,31 @@
   }finally{host.remove();}
  }
  function save(t){const parts=sessions(t);if(parts.some(p=>!working(p.data)))throw Error('Escolha uma data de segunda a sexta-feira para cada etapa.');if(parts.some((p,i)=>i>0&&p.data<=parts[i-1].data))throw Error('Cada etapa deve ocorrer em um dia posterior à anterior.');return RH.result(client.rpc('rh_save_training',{payload:{operacao_id:crypto.randomUUID(),id:t.id||null,versao:t.versao||null,nome:t.nome,data_programada:t.data_programada,status:t.status||'agendado',data_realizacao:t.data_realizacao||null,modalidade:t.modalidade,carga_horaria:Number(t.carga_horaria),publico_alvo:t.publico_alvo||'',observacoes:t.observacoes||'',empresas:t.empresas,etapas:sessions(t)}}),true);}
- function openEditor(t){editing=t;$('editForm').reset();$('editError').textContent='';$('editorTitle').textContent=t?'Editar treinamento':'Incluir treinamento';$('name').value=t?.nome||'';$('date').value=t?.data_programada||'';$('mode').value=t?.modalidade||'Online';$('hours').value=t?.carga_horaria||1;$('audience').value=t?.publico_alvo||'';$('notes').value=t?.observacoes||'';$('companies').replaceChildren(...companies.map(c=>{const label=el('label'),check=el('input');check.type='checkbox';check.value=c.id;check.checked=(t?.empresas||[4,5,6]).includes(c.id);label.append(check,el('span',c.nome+(c.cnpj?' · '+c.cnpj:'')));return label;}));buildSessions(t?sessions(t):null);$('editor').showModal();}
+ function openEditor(t){editing=t;$('editForm').reset();$('editError').textContent='';$('editorTitle').textContent=t?'Editar treinamento':'Incluir treinamento';$('name').value=t?.nome||'';$('date').value=t?.data_programada||'';$('mode').value=t?.modalidade||'Online';$('hours').value=t?.carga_horaria||1;$('audience').value=t?.publico_alvo||'';$('notes').value=t?.observacoes||'';$('companies').replaceChildren(...companies.map(c=>{const label=el('label'),check=el('input');check.type='checkbox';check.value=c.id;check.checked=(t?.empresas||[4,5,6]).includes(c.id);label.append(check,el('span',c.nome+(c.cnpj?' · '+c.cnpj:'')));return label;}));buildSessions(t?sessions(t):null);$('editor').showModal();void checkTrainingDeletion(t);}
+ async function checkTrainingDeletion(t){
+  const button=$('deleteTraining'), note=$('deleteTrainingNote');
+  const visible=Boolean(admin&&t?.id);
+  button.hidden=note.hidden=!visible;button.disabled=true;note.textContent='';
+  if(!visible)return;
+  if(t.drive_folder_id){note.textContent='Não é possível excluir um treinamento com comprovantes.';return;}
+  note.textContent='Verificando se há comprovantes…';
+  try{
+   const {count,error}=await client.from('rh_training_files').select('id',{head:true,count:'exact'}).eq('treinamento_id',t.id);
+   if(editing!==t||!$('editor').open)return;
+   if(error||count===null||count===undefined)throw Error('Verificação indisponível.');
+   button.disabled=count!==0;
+   note.textContent=count===0?'A exclusão remove este treinamento do cronograma.':'Não é possível excluir: há comprovante ou tentativa de envio registrada.';
+  }catch(_){if(editing===t&&$('editor').open){button.disabled=true;note.textContent='Não foi possível verificar os comprovantes. Reabra o editor para tentar novamente.';}}
+ }
+ $('deleteTraining').onclick=()=>{
+  const t=editing;
+  if(!admin||!t?.id||$('deleteTraining').disabled||busy)return;
+  if(!window.confirm('Excluir “'+t.nome+'” do cronograma?'))return;
+  action(async()=>{
+   await RH.result(client.rpc('rh_excluir_treinamento',{p_id:t.id,p_versao:t.versao}),true);
+   $('editor').close();await load();message('Treinamento excluído do cronograma.');
+  },'editError');
+ };
  function buildSessions(existing){const total=Number($('hours').value),date=$('date').value;$('sessionDates').replaceChildren();if(!total||!date)return;let remaining=total,current=date;const parts=existing||[];for(let i=0;remaining>0&&i<250;i++){const hours=editing?.dia_integral?remaining:Math.min(4,remaining),label=el('label','Etapa '+(i+1)+' · '+hours+'h'),input=el('input');input.type='date';input.required=true;input.value=parts[i]?.data||current;input.dataset.hours=hours;input.setAttribute('aria-label','Data da etapa '+(i+1));input.onchange=()=>{if(i===0)$('date').value=input.value;};label.append(input);$('sessionDates').append(label);remaining=Math.round((remaining-hours)*100)/100;current=nextDay(input.value);}if(editing?.dia_integral)$('sessionDates').append(el('p','Operador de empilhadeira: realizado em um único dia.','small muted'));}
  function readSessions(){return [...document.querySelectorAll('#sessionDates input')].map(e=>({data:e.value,horas:Number(e.dataset.hours)}));}
  $('hours').onchange=() =>buildSessions();$('date').onchange=()=>buildSessions();
