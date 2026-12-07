@@ -59,6 +59,7 @@ function rowElement(row){const e=row.employee,p=row.period,tr=make('tr'),td=(lab
   const {stage,start,end,gozo,abono}=row.plan;
   dateCell.append(make('span',V.stageLabels[stage]+' · '+V.format(start)+' a '+V.format(end),'pill '+(stage==='concluidas'?'green':'yellow')));
    daysCell.append(make('strong',gozo+' dias de gozo previstos'));
+   if(row.provision.motivo_baixa_pendente)dateCell.append(make('small',row.provision.motivo_baixa_pendente));
   if(abono)daysCell.append(make('small',abono+' dias de abono previstos'));
  }
  if(row.ongoingDays)daysCell.append(make('strong',row.ongoingDays+' dias em andamento'));
