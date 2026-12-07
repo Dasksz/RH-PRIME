@@ -12,5 +12,21 @@ function timeline(employee,periods,today){const admission=parse(employee.admissa
  const own=periods.filter(p=>p.funcionario_id===employee.id);result=result.map(p=>{const saved=own.find(v=>v.inicio===p.inicio);return saved?{...p,...saved,phase:p.phase,expectedEnd:p.fim,review:saved.fim!==p.fim||saved.prazo_concessivo&&saved.prazo_concessivo!==p.prazo_concessivo||saved.prazo_legado&&saved.prazo_legado!==p.prazo_concessivo}:p;});own.filter(p=>!result.some(v=>v.id===p.id)).forEach(p=>result.push({...p,phase:p.fim<end?'adquirido':'em_formacao',review:true,expected:false}));return result.sort((a,b)=>a.inicio.localeCompare(b.inicio));}
 function coverage(period,launches,provision=null,provisionCutoff=period.prazo_concessivo){const t=period.id?totals(period,launches):{balance:Number(period.direito??30),reserved:0};const scheduled=launches.filter(l=>period.id&&l.periodo_id===period.id&&l.status==='programado'&&parse(l.inicio)&&parse(l.fim)&&l.inicio<=l.fim&&parse(period.prazo_concessivo)&&l.fim<=period.prazo_concessivo).reduce((n,l)=>n+Number(l.dias_gozo||0)+Number(l.dias_abono||0),0),planned=provision&&provision.status==='ativa'&&provision.funcionario_id===period.funcionario_id&&provision.periodo_inicio===period.inicio&&parse(provision.data_inicio)&&provision.data_inicio<=provisionCutoff?Number(provision.dias_provisionados||0):0,covered=Math.min(t.balance,Math.max(scheduled,planned));return {...t,scheduled,planned,covered,uncovered:Math.max(0,t.balance-covered)};}
 function deadlines(line,launches,today,provisions=[]){const pending=[],uncertain=[],covered=[];for(const p of line){if(p.phase!=='adquirido')continue;if(!p.id){uncertain.push(p);continue;}const t=coverage(p,launches,provisions.find(v=>v.funcionario_id===p.funcionario_id&&v.periodo_inicio===p.inicio&&v.status==='ativa'));if(t.balance<=0)continue;if(p.review||(p.origem==='legado'&&!p.controlado)||!parse(p.prazo_concessivo)){uncertain.push(p);continue;}const days=inclusive(today,p.prazo_concessivo)-1,item={...p,balance:t.balance,reserved:t.reserved,uncovered:t.uncovered,covered:t.covered,days,status:days<0?'vencidas':days<=30?'vencer30':days<=90?'vencer90':'prazo'};if(t.uncovered===0)covered.push(item);else pending.push(item);}pending.sort((a,b)=>a.prazo_concessivo.localeCompare(b.prazo_concessivo));return {pending,uncertain,covered,first:pending[0]||null};}
-const api={coverage,deadlines,parse,addDays,anniversary,format,inclusive,accrual,totals,timeline,isNationalHoliday,vacationStartAllowed};if(typeof module!=='undefined')module.exports=api;root.RHVacations=api;
+function vacationStage(start,end,today){
+ if(!parse(start)||!parse(end)||end<start)return 'provisionadas';
+ return today<start?'provisionadas':today<=end?'em_andamento':'concluidas';
+}
+function provisionSchedule(provision,today){
+ const start=parse(provision.data_inicio),abono=Number(provision.dias_abono??0),gozo=Number(provision.dias_provisionados)-abono;
+ const end=start&&Number.isInteger(gozo)&&gozo>0?addDays(start,gozo-1):null;
+ return {start,end,gozo,abono,stage:vacationStage(start,end,today)};
+}
+const stageLabels={provisionadas:'Provisionadas',em_andamento:'Em andamento',concluidas:'Concluídas'};
+function provisionDays(gozo,abono,right=30,alreadySold=0){
+ const limit=Math.max(0,Math.min(10,Math.floor(right/3)-alreadySold));
+ if(!Number.isInteger(abono)||abono<0||abono>limit)throw Error('Informe de 0 a '+limit+' dias de abono disponíveis.');
+ if(!Number.isInteger(gozo)||gozo<1||gozo+abono>right)throw Error('Informe pelo menos 1 dia de gozo. Gozo e abono devem somar até '+right+' dias.');
+ return gozo+abono;
+}
+const api={vacationStage,provisionSchedule,stageLabels,provisionDays,coverage,deadlines,parse,addDays,anniversary,format,inclusive,accrual,totals,timeline,isNationalHoliday,vacationStartAllowed};if(typeof module!=='undefined')module.exports=api;root.RHVacations=api;
 })(typeof window==='undefined'?globalThis:window);

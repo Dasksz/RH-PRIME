@@ -33,3 +33,9 @@
 
 .provision-summary .row{flex-basis:100%}.provision-summary .danger{background:#fff0f0;color:#a12727;border-color:#e4a7a7}
 [data-rh-theme=dark] .provision-summary .danger{background:#492323;color:#fca5a5;border-color:#854343}
+
+#formFields.provision-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.provision-fields>.field:first-child,.provision-fields>.field:last-of-type,.provision-fields>p{grid-column:1/-1}
+.provision-fields>.field,.provision-fields>p{margin:0}
+.provision-fields .provision-preview{padding:12px;border:1px solid var(--rh-border);border-radius:10px;background:var(--rh-soft);line-height:1.5}
+@media(max-width:480px){#formFields.provision-fields{grid-template-columns:1fr}}
