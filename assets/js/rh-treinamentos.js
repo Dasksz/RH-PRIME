@@ -65,7 +65,7 @@
   if(typeof html2pdf!=='function'||!window.RHFichaPadrao)throw Error('O gerador de PDF não carregou. Atualize a página.');
   const stages=sessions(training),host=el('div'),documentPages=el('div',undefined,'attendance-document');
   const companyNames=companies.filter(company=>(training.empresas||[]).includes(company.id)).map(company=>company.nome);
-  host.style.cssText='position:fixed;left:-12000px;top:0;width:760px;';
+  host.style.cssText='position:fixed;left:-12000px;top:0;width:190mm;';
   for(const [index,stage] of stages.entries()){
    const date=attendanceDate(training,stage);
    const page=el('section');page.setAttribute('data-ficha-pagina','');
@@ -79,12 +79,12 @@
    if(training.publico_alvo)page.append(el('p','Público-alvo: '+training.publico_alvo));
    page.append(el('p','Instrutor(a): ______________________________________________'));
    const table=el('table'),head=el('tr'),body=el('tbody');
-   for(const label of ['Nº','Nome completo','Assinatura']){
+   for(const label of ['Nome','CPF','Assinatura']){
     const cell=el('th',label);cell.scope='col';head.append(cell);
    }
    const thead=el('thead');thead.append(head);
-   for(let number=1;number<=20;number++){
-    const row=el('tr');row.append(el('td',String(number)),el('td'),el('td'));body.append(row);
+   for(let index=0;index<20;index++){
+    const row=el('tr');row.append(el('td'),el('td'),el('td'));body.append(row);
    }
    table.append(thead,body);page.append(table);documentPages.append(page);
   }
