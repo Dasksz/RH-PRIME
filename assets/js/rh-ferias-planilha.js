@@ -2,24 +2,26 @@
 
 const RHFeriasPlanilha = (() => {
  const sheetName='Preencher provisões';
- const headers=['Colaborador','Filial','Setor','Período aquisitivo','Vencimento','Início atual','Gozo atual','Abono atual','Início proposto','Dias de gozo','Dias de abono','Referência RH'];
- const version='RH-FERIAS-1';
+ const legacyHeaders=['Colaborador','Filial','Setor','Período aquisitivo','Vencimento','Início atual','Gozo atual','Abono atual','Início proposto','Dias de gozo','Dias de abono','Referência RH'];
+ const headers=[...legacyHeaders.slice(0,5),'Conceder até',...legacyHeaders.slice(5)];
+ const version='RH-FERIAS-2';
+ const editableColumns=[10,11,12];
  const blank=value=>value==null||typeof value==='string'&&!value.trim();
 
  async function addSheet(workbook, records){
   const sheet=workbook.addWorksheet(sheetName,{views:[{state:'frozen',ySplit:3}]});
   workbook.views=[{activeTab:workbook.worksheets.indexOf(sheet)}];
-  [32,15,19,25,15,15,13,13,16,14,14,18].forEach((width,i)=>{sheet.getColumn(i+1).width=width;});
-  sheet.getColumn(12).hidden=true;
-  sheet.getCell('L1').value=version;
-  sheet.mergeCells('A1:K1');
+  [32,15,19,25,15,16,15,13,13,16,14,14,18].forEach((width,i)=>{sheet.getColumn(i+1).width=width;});
+  sheet.getColumn(13).hidden=true;
+  sheet.getCell('M1').value=version;
+  sheet.mergeCells('A1:L1');
   sheet.getCell('A1').value='PRIME RH · Planejamento de férias';
   sheet.getCell('A1').font={name:'Aptos',size:14,bold:true,color:{argb:'FF123B59'}};
   sheet.getRow(1).height=24;
-  sheet.mergeCells('A2:K2');
-  sheet.getCell('A2').value='Edite as células verdes. Para uma nova provisão, informe início e dias de gozo. Vazio preserva os dados atuais. Digite 0 para retirar o abono.';
+  sheet.mergeCells('A2:L2');
+  sheet.getCell('A2').value='Conceder até indica 30 dias corridos antes do vencimento. Edite as células verdes. Para uma nova provisão, informe início e dias de gozo. Vazio preserva os dados atuais. Digite 0 para retirar o abono.';
   sheet.getCell('A2').alignment={wrapText:true,vertical:'middle'};
-  sheet.getRow(2).height=28;
+  sheet.getRow(2).height=32;
   sheet.getRow(3).values=headers;
   sheet.getRow(3).eachCell(cell=>{
    cell.font={name:'Aptos',size:10,bold:true,color:{argb:'FFFFFFFF'}};
@@ -28,15 +30,16 @@ const RHFeriasPlanilha = (() => {
   for(const record of records){
    const row=sheet.addRow([...record.labels,null,null,null,JSON.stringify(record.reference)]);
    row.font={name:'Aptos',size:10};
+   row.getCell(6).numFmt='dd/mm/yyyy';
    if(!record.editable)continue;
-   for(const col of [9,10,11]){
+   for(const col of editableColumns){
     const cell=row.getCell(col);
     cell.protection={locked:false};
     cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE4F2EA'}};
     cell.dataValidation={allowBlank:true,showInputMessage:true,showErrorMessage:true,errorStyle:'stop',
-     ...(col===9?{type:'date',operator:'between',formulae:[new Date(Date.UTC(1900,0,1)),new Date(Date.UTC(9999,11,31))],promptTitle:'Data de início',prompt:'Use DD/MM/AAAA. De segunda a quarta, exceto feriado nacional.',error:'Digite uma data válida.'}:
-       {type:'whole',operator:'between',formulae:col===10?[1,record.maxGozo]:[0,record.maxAbono],promptTitle:'Dias inteiros',prompt:col===10?'Informe os dias corridos de gozo.':'Informe os dias de abono. Use 0 se não houver.',error:'Informe um número inteiro dentro do limite do período.'})};
-    if(col===9)cell.numFmt='dd/mm/yyyy';
+     ...(col===10?{type:'date',operator:'between',formulae:[new Date(Date.UTC(1900,0,1)),new Date(Date.UTC(9999,11,31))],promptTitle:'Data de início',prompt:'Use DD/MM/AAAA. De segunda a quarta, exceto feriado nacional.',error:'Digite uma data válida.'}:
+       {type:'whole',operator:'between',formulae:col===11?[1,record.maxGozo]:[0,record.maxAbono],promptTitle:'Dias inteiros',prompt:col===11?'Informe os dias corridos de gozo.':'Informe os dias de abono. Use 0 se não houver.',error:'Informe um número inteiro dentro do limite do período.'})};
+    if(col===10)cell.numFmt='dd/mm/yyyy';
    }
   }
   await sheet.protect('',{selectLockedCells:true,selectUnlockedCells:true});
@@ -44,7 +47,13 @@ const RHFeriasPlanilha = (() => {
 
  function rows(workbook, parseDate){
   const sheet=workbook.getWorksheet(sheetName);
-  if(!sheet||sheet.getCell('L1').value!==version||headers.some((name,i)=>sheet.getRow(3).getCell(i+1).value!==name)){
+  const layouts=[
+   {marker:'M1',version,headers,columns:editableColumns,reference:13},
+   {marker:'L1',version:'RH-FERIAS-1',headers:legacyHeaders,columns:[9,10,11],reference:12}
+  ];
+  const layout=sheet&&layouts.find(candidate=>sheet.getCell(candidate.marker).value===candidate.version
+   &&candidate.headers.every((name,i)=>sheet.getRow(3).getCell(i+1).value===name));
+  if(!layout){
    throw Error('Layout inválido. Use uma planilha gerada em Exportar Excel e mantenha as colunas originais.');
   }
   if(sheet.rowCount>10004)throw Error('A planilha excede o limite de 10.000 linhas.');
@@ -52,10 +61,10 @@ const RHFeriasPlanilha = (() => {
   let ignored=0;
   sheet.eachRow((row,index)=>{
    if(index<4)return;
-   const [date,gozo,abono]=[9,10,11].map(col=>row.getCell(col).value);
+   const [date,gozo,abono]=layout.columns.map(col=>row.getCell(col).value);
    if([date,gozo,abono].every(blank)){ignored++;return;}
    try{
-    const ref=JSON.parse(row.getCell(12).value);
+    const ref=JSON.parse(row.getCell(layout.reference).value);
     if(!ref||typeof ref.employee!=='string'||!parseDate(ref.period)||keys.has(ref.employee+'|'+ref.period))throw Error('Referência ausente ou duplicada.');
     keys.add(ref.employee+'|'+ref.period);
     const literal=(value,min,max)=>{
