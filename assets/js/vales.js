@@ -116,6 +116,11 @@
     return {mime,ext};
   }
   const drivePath=path=>/^drive\/[0-9a-f]{64}$/.test(path||'');
+  async function valeDriveUrl(item,kind){
+    const {data,error}=await client.rpc('rh_vale_drive_open_id',{p_vale_id:item.id,p_kind:kind});
+    if(error||!/^[A-Za-z0-9_-]{10,200}$/.test(data||''))throw Error('Não foi possível obter o link do '+(kind==='boleto'?'boleto':'comprovante')+' no Drive.');
+    return 'https://drive.google.com/file/d/'+data+'/view';
+  }
   async function openValeAttachment(item,kind){
     const label=kind==='boleto'?'boleto':'comprovante',path=kind==='boleto'?item?.boleto_path:item?.anexo_path;
     if(!path)throw Error('Este lançamento não tem '+label+' anexado.');
@@ -124,9 +129,7 @@
     try{
       let url;
       if(drivePath(path)){
-        const {data,error}=await client.rpc('rh_vale_drive_open_id',{p_vale_id:item.id,p_kind:kind});
-        if(error||!(/^[A-Za-z0-9_-]{10,200}$/).test(data||''))throw Error('Não foi possível abrir o '+label+' no Drive.');
-        url='https://drive.google.com/file/d/'+data+'/view';
+        url=await valeDriveUrl(item,kind);
       }else{
         const {data,error}=await client.storage.from(bucket).createSignedUrl(path,120);
         if(error||!data?.signedUrl)throw Error('Não foi possível abrir o '+label+'.');
@@ -183,15 +186,33 @@
   function editVehicle(id){const item=vehicles.find(vehicle=>vehicle.id===id);if(!item)return;editingVehicleId=item.id;$('manageVehiclePlate').value=item.placa;$('manageVehicleModel').value=item.modelo||'';$('vehicleFormError').hidden=true;$('saveVehicle').textContent='Salvar veículo';$('cancelVehicleEdit').hidden=false;$('manageVehiclePlate').focus();}
   async function deleteVehicle(id){const item=vehicles.find(vehicle=>vehicle.id===id);if(!item||!confirm('Excluir '+item.placa+' · '+(item.modelo||'modelo não informado')+' do cadastro de veículos? Multas já registradas manterão a placa.'))return;try{const result=await client.from('rh_veiculos').delete().eq('id',id).select();await RH.result(result,true);if(editingVehicleId===id)resetVehicleForm();await refresh();renderVehicleManager();notify('Veículo excluído do cadastro.');}catch(error){notify(error.message||'Não foi possível excluir o veículo.',true);}}
   async function deleteVale(id){const v=vale(id);if(!v||!confirm('Excluir “'+v.titulo+'” e todas as parcelas? Esta ação não pode ser desfeita.'))return;try{await RH.result(client.from('rh_vales').delete().eq('id',id).select(),true);await refresh();notify('Vale excluído.');}catch(error){notify(error.message||'Não foi possível excluir o vale.',true);}}
-  function exportExcel(){
+  async function exportExcel(){
     if(!window.XLSX){notify('Não foi possível carregar o gerador de Excel. Atualize a página e tente novamente.',true);return;}
     const month=selectedMonth(),date=compDate(month),rows=installments.filter(i=>i.competencia===date&&i.status==='pendente').sort((a,b)=>person(vale(a.vale_id)?.funcionario_id).nome.localeCompare(person(vale(b.vale_id)?.funcionario_id).nome,'pt-BR'));
     if(!rows.length){notify('Não há parcelas pendentes nesta competência para exportar.',true);return;}
-    const details=rows.map(i=>{const v=vale(i.vale_id),e=person(v?.funcionario_id);return {'Colaborador':e.nome,'CPF':e.cpf||'','Unidade':e.unidade||'','Tipo':v?.tipo==='multa'?'Multa':v?.tipo==='outro'?'Outro desconto':'Vale','Vale / motivo':v?.titulo||'','Placa':v?.placa_veiculo||'','Modelo do veículo':v?.modelo_veiculo||vehicleFor(v?.placa_veiculo)?.modelo||'','Data da infração':v?.data_infracao?new Date(v.data_infracao+'T00:00:00').toLocaleDateString('pt-BR'):'','Auto de infração':v?.numero_auto||'','Código da infração':v?.codigo_infracao||'','Boleto anexado':v?.boleto_nome||'','Parcela':i.numero+' / '+(v?.qtd_parcelas||''),'Competência da folha':formatMonth(i.competencia),'Valor da parcela':Number(i.valor)||0,'Observação':v?.observacao||''};});
-    const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(details);ws['!cols']=[{wch:32},{wch:18},{wch:20},{wch:18},{wch:34},{wch:12},{wch:28},{wch:17},{wch:24},{wch:18},{wch:28},{wch:12},{wch:22},{wch:19},{wch:42}];
-    const header=Object.keys(details[0]);header.forEach((_,c)=>{const cell=XLSX.utils.encode_cell({r:0,c});if(ws[cell])ws[cell].s={font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'102C38'}},alignment:{vertical:'center'}};});
-    XLSX.utils.book_append_sheet(wb,ws,'Descontos');const summary=[['Relatório de vales · RH PRIME'],['Competência',formatMonth(month)],['Parcelas pendentes',rows.length],['Total da competência',total(rows)],['Gerado em',new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})]];const sums=XLSX.utils.aoa_to_sheet(summary);sums['!cols']=[{wch:27},{wch:34}];XLSX.utils.book_append_sheet(wb,sums,'Resumo');
-    XLSX.writeFile(wb,'vales_DP_'+month+'.xlsx',{bookType:'xlsx',compression:true});notify('Relatório Excel gerado com '+rows.length+' parcela(s).');
+    const button=$('export');
+    if(button.disabled)return;
+    button.disabled=true;
+    try{
+      const valesDoRelatorio=new Map(rows.map(row=>[row.vale_id,vale(row.vale_id)]));
+      const boletosNoDrive=[...valesDoRelatorio.values()].filter(v=>drivePath(v?.boleto_path));
+      const links=new Map(await Promise.all(boletosNoDrive.map(async v=>[v.id,await valeDriveUrl(v,'boleto')])));
+      const details=rows.map(i=>{const v=vale(i.vale_id),e=person(v?.funcionario_id);return {'Colaborador':e.nome,'CPF':e.cpf||'','Unidade':e.unidade||'','Tipo':v?.tipo==='multa'?'Multa':v?.tipo==='outro'?'Outro desconto':'Vale','Vale / motivo':v?.titulo||'','Placa':v?.placa_veiculo||'','Modelo do veículo':v?.modelo_veiculo||vehicleFor(v?.placa_veiculo)?.modelo||'','Data da infração':v?.data_infracao?new Date(v.data_infracao+'T00:00:00').toLocaleDateString('pt-BR'):'','Auto de infração':v?.numero_auto||'','Código da infração':v?.codigo_infracao||'','Boleto anexado':links.get(i.vale_id)||'','Parcela':i.numero+' / '+(v?.qtd_parcelas||''),'Competência da folha':formatMonth(i.competencia),'Valor da parcela':Number(i.valor)||0,'Observação':v?.observacao||''};});
+      const wb=XLSX.utils.book_new(),ws=XLSX.utils.json_to_sheet(details);ws['!cols']=[{wch:32},{wch:18},{wch:20},{wch:18},{wch:34},{wch:12},{wch:28},{wch:17},{wch:24},{wch:18},{wch:28},{wch:12},{wch:22},{wch:19},{wch:42}];
+      const header=Object.keys(details[0]);header.forEach((_,c)=>{const cell=XLSX.utils.encode_cell({r:0,c});if(ws[cell])ws[cell].s={font:{bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'102C38'}},alignment:{vertical:'center'}};});
+      const boletoColumn=header.indexOf('Boleto anexado');
+      details.forEach((detail,index)=>{
+        const url=detail['Boleto anexado'];
+        if(!url)return;
+        const cell=ws[XLSX.utils.encode_cell({r:index+1,c:boletoColumn})];
+        cell.l={Target:url,Tooltip:'Abrir boleto no Google Drive'};
+        cell.s={font:{color:{rgb:'0563C1'},underline:true}};
+      });
+      XLSX.utils.book_append_sheet(wb,ws,'Descontos');const summary=[['Relatório de vales · RH PRIME'],['Competência',formatMonth(month)],['Parcelas pendentes',rows.length],['Total da competência',total(rows)],['Gerado em',new Date().toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})]];const sums=XLSX.utils.aoa_to_sheet(summary);sums['!cols']=[{wch:27},{wch:34}];XLSX.utils.book_append_sheet(wb,sums,'Resumo');
+      XLSX.writeFile(wb,'vales_DP_'+month+'.xlsx',{bookType:'xlsx',compression:true});const antigos=[...valesDoRelatorio.values()].filter(v=>v?.boleto_path&&!drivePath(v.boleto_path)).length;
+      notify('Relatório Excel gerado com '+rows.length+' parcela(s).'+(antigos?' '+antigos+' boleto(s) antigo(s) ainda sem link no Drive.':''));
+    }catch(error){notify(error.message||'Não foi possível exportar o relatório.',true);}
+    finally{button.disabled=false;}
   }
   $('newVale').addEventListener('click',()=>openForm(null));$('refresh').addEventListener('click',refresh);$('export').addEventListener('click',exportExcel);$('competence').addEventListener('change',render);$('search').addEventListener('input',render);$('typeFilter').addEventListener('change',render);$('valeForm').addEventListener('submit',saveVale);$('type').addEventListener('change',updateTypeFields);$('ticketStatus').addEventListener('change',updateTypeFields);
   $('employeeSearch').addEventListener('focus',()=>renderEmployeeOptions($('employeeSearch').value));$('employeeSearch').addEventListener('input',()=>{$('employee').value='';renderEmployeeOptions($('employeeSearch').value);});
