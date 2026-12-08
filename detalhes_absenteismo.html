@@ -107,10 +107,15 @@
         return `${horas}:${String(minutos % 60).padStart(2, "0")}`;
       }
 
-      function minutosParaHoras(valor) {
-        const minutos = Number(valor);
-        if (!/^\d+$/.test(String(valor)) || !Number.isSafeInteger(minutos)) {
-          throw new Error("Informe a duração em minutos inteiros, a partir de zero.");
+      function formatarEntradaDuracao(valor) {
+        return valor.replace(/^(\d+):(?=\d{3,}$)/, "$1").replace(/^(\d{2,})(\d{2})$/, "$1:$2");
+      }
+
+      function duracaoParaHoras(valor) {
+        const partes = /^(\d+):([0-5]\d)$/.exec(formatarEntradaDuracao(valor));
+        const minutos = partes ? Number(partes[1]) * 60 + Number(partes[2]) : NaN;
+        if (!Number.isSafeInteger(minutos)) {
+          throw new Error("Informe a duração em horas e minutos. Ex.: 0351 para 03:51.");
         }
         return minutos / 60;
       }
@@ -167,7 +172,7 @@
           data_fim: RH.today(),
           motivo_tipo: "Com Atestado Médico",
           observacao: "",
-          minutos_perdidos_custom: "",
+          duracao_perdida_custom: "",
         });
         const [isSubmitting, setIsSaving] = useState(false);
         const [faltaAttachment, setFaltaAttachment] = useState(null);
@@ -218,7 +223,7 @@
           funcionario_nome: "",
           data_inicio: "",
           data_fim: "",
-          minutos_perdidos: "",
+          duracao_perdida: "",
           motivo: "",
           carga_horaria: 220,
         });
@@ -400,7 +405,7 @@
             funcionario_nome: item.funcionario_nome,
             data_inicio: item.data_inicio || "",
             data_fim: item.data_fim || "",
-            minutos_perdidos: item.horas_perdidas == null ? "" : String(horasParaMinutos(item.horas_perdidas)),
+            duracao_perdida: item.horas_perdidas == null ? "" : formatarDuracao(horasParaMinutos(item.horas_perdidas)),
             horas_perdidas_original: item.horas_perdidas,
             motivo: item.motivo || "",
             carga_horaria: item.carga_horaria || 220,
@@ -423,9 +428,9 @@
               data_fim: editItem.data_fim,
               mes_ref: mesRefCalculado,
               horas_perdidas: editItem.horas_perdidas_original != null &&
-                editItem.minutos_perdidos === String(horasParaMinutos(editItem.horas_perdidas_original))
+                editItem.duracao_perdida === formatarDuracao(horasParaMinutos(editItem.horas_perdidas_original))
                 ? editItem.horas_perdidas_original
-                : minutosParaHoras(editItem.minutos_perdidos),
+                : duracaoParaHoras(editItem.duracao_perdida),
               motivo: editItem.motivo,
               carga_horaria: Number(editItem.carga_horaria) || 220,
             };
@@ -486,7 +491,7 @@
             const parts = faltaForm.data_inicio.split("-");
             const mesRefCalculado = `${parts[1]}/${parts[0]}`;
 
-            const horasFinais = faltaForm.minutos_perdidos_custom !== "" ? minutosParaHoras(faltaForm.minutos_perdidos_custom) : horasCalculadasAuto;
+            const horasFinais = faltaForm.duracao_perdida_custom !== "" ? duracaoParaHoras(faltaForm.duracao_perdida_custom) : horasCalculadasAuto;
             const motivoCompleto = faltaForm.observacao ? `${faltaForm.motivo_tipo} - ${faltaForm.observacao}` : faltaForm.motivo_tipo;
 
             const payload = {
@@ -521,7 +526,7 @@
               data_fim: RH.today(),
               motivo_tipo: "Com Atestado Médico",
               observacao: "",
-              minutos_perdidos_custom: "",
+              duracao_perdida_custom: "",
             });
             fetchData();
           } catch (err) {
@@ -897,15 +902,15 @@
 
                     <div className="grid grid-cols-2 gap-3">
                       <div>
-                        <label className="block font-bold text-slate-700 uppercase mb-1" htmlFor="edit-minutos-perdidos">Tempo perdido (minutos) *</label>
+                        <label className="block font-bold text-slate-700 uppercase mb-1" htmlFor="edit-minutos-perdidos">Tempo perdido (HH:MM) *</label>
                         <input
                           id="edit-minutos-perdidos"
                           type="text"
                           inputMode="numeric"
-                          pattern="[0-9]+"
+                          pattern="[0-9]+:[0-5][0-9]"
                           required
-                          value={editItem.minutos_perdidos}
-                          onChange={(e) => setEditItem({ ...editItem, minutos_perdidos: e.target.value })}
+                          value={editItem.duracao_perdida}
+                          onChange={(e) => setEditItem({ ...editItem, duracao_perdida: formatarEntradaDuracao(e.target.value) })}
                           className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#002060] text-sm font-bold text-red-600"
                         />
                       </div>
@@ -1078,22 +1083,22 @@
                     </div>
 
                     <div>
-                      <label className="block font-bold text-slate-700 uppercase mb-1" htmlFor="falta-minutos-perdidos">Tempo perdido em minutos (opcional)</label>
+                      <label className="block font-bold text-slate-700 uppercase mb-1" htmlFor="falta-minutos-perdidos">Tempo perdido (HH:MM, opcional)</label>
                       <input
                         id="falta-minutos-perdidos"
                         type="text"
                         inputMode="numeric"
-                        pattern="[0-9]+"
-                        placeholder="Ex.: 231"
+                        pattern="[0-9]+:[0-5][0-9]"
+                        placeholder="Ex.: 03:51"
                         aria-describedby="falta-minutos-dica"
-                        value={faltaForm.minutos_perdidos_custom}
-                        onChange={(e) => setFaltaForm({ ...faltaForm, minutos_perdidos_custom: e.target.value })}
+                        value={faltaForm.duracao_perdida_custom}
+                        onChange={(e) => setFaltaForm({ ...faltaForm, duracao_perdida_custom: formatarEntradaDuracao(e.target.value) })}
                         className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:ring-2 focus:ring-[#002060] text-sm"
                       />
                     </div>
 
                     <p id="falta-minutos-dica" className="text-[10px] text-slate-500">
-                      231 minutos = 03:51. Deixe em branco para usar o cálculo automático.
+                      Digite 0351 para registrar 03:51. Deixe em branco para usar o cálculo automático.
                     </p>
 
                     <div>
