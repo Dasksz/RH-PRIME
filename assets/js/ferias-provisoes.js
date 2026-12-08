@@ -112,7 +112,7 @@ async function exportExcel(){
   const editable=!row.launches.some(l=>l.status==='programado')&&(plan?plan.stage==='provisionadas':row.uncovered>0);
   const right=Number(p.direito??30);
   return {editable,maxGozo:right,maxAbono:Math.max(0,Math.min(10,Math.floor(right/3)-provisionSold(p))),
-   labels:[e.nome,e.unidade||'',e.setor||'',periodLabel(p),V.format(periodDeadline(p)),plan?V.format(plan.start):null,plan?.gozo,plan?.abono],
+   labels:[e.nome,e.unidade||'',e.setor||'',periodLabel(p),V.format(periodDeadline(p)),new Date(V.addDays(periodDeadline(p),-30)+'T00:00:00Z'),plan?V.format(plan.start):null,plan?.gozo,plan?.abono],
    reference:{employee:e.id,period:p.inicio,id:v?.id??null,version:v?.updated_at??null}};
  }));
  const url=URL.createObjectURL(new Blob([await workbook.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
