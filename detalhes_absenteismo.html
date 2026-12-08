@@ -48,6 +48,12 @@
     <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261208-filtros"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
 <link rel="stylesheet" href="assets/css/rh-theme.css?v=20261207-mobile"><script src="assets/js/rh-theme.js"></script>
 <style>
+  .rh-absence-filters {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+    align-items: center;
+    gap: 8px;
+  }
   .rh-absence-action{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px}
   [data-rh-theme=dark] .rh-absence-action{background:transparent!important;border-color:transparent!important;color:var(--rh-muted)!important}
   [data-rh-theme=dark] .rh-absence-edit:hover{background:#203b4b!important;border-color:#3d6176!important;color:#a6cfff!important}
@@ -734,8 +740,8 @@
               </div>
 
               {/* Filtros em Linha */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col xl:flex-row gap-3 items-start xl:items-center">
-                <div className="relative w-full xl:w-56 xl:shrink-0">
+              <div className="rh-absence-filters bg-white p-4 rounded-xl border border-slate-200">
+                <div className="relative min-w-0">
                   <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
@@ -746,25 +752,23 @@
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 w-full">
-                  <rh-search-select aria-label="Filtrar por mês de referência" filter-label="Mês ref." value={mesFiltro} onInput={(e) => setMesFiltro(e.target.value)} className="w-full">
-                    <option value="todos">Todos os Períodos</option>
-                    {mesesDisponiveis.map((mes) => <option key={mes} value={mes}>{mes}</option>)}
-                  </rh-search-select>
-                  <rh-search-select aria-label="Filtrar por colaborador" filter-label="Colaborador" value={funcFiltro} onInput={(e) => setFuncFiltro(e.target.value)} className="w-full">
-                    <option value="todos">Todos os Colaboradores</option>
-                    {colaboradores.map((c) => <option key={c.id} value={c.cpf || c.nome}>{c.nome}</option>)}
-                  </rh-search-select>
-                  <rh-search-select aria-label="Filtrar por função" filter-label="Função" value={funcaoFiltro} onInput={(e) => setFuncaoFiltro(e.target.value)} className="w-full">
-                    <option value="">Todas as funções</option>{opcoesFuncoes.map((value) => <option key={value} value={value}>{value}</option>)}
-                  </rh-search-select>
-                  <rh-search-select aria-label="Filtrar por setor" filter-label="Setor" value={setorFiltro} onInput={(e) => setSetorFiltro(e.target.value)} className="w-full">
-                    <option value="">Todos os setores</option>{opcoesSetores.map((value) => <option key={value} value={value}>{value}</option>)}
-                  </rh-search-select>
-                  <rh-search-select aria-label="Filtrar por empresa" filter-label="Empresa" value={empresaFiltro} onInput={(e) => setEmpresaFiltro(e.target.value)} className="w-full">
-                    <option value="">Todas as empresas</option>{opcoesEmpresas.map((value) => <option key={value} value={value}>{value}</option>)}
-                  </rh-search-select>
-                </div>
+                <rh-search-select aria-label="Filtrar por mês de referência" filter-label="Mês ref." value={mesFiltro} onInput={(e) => setMesFiltro(e.target.value)} className="w-full">
+                  <option value="todos">Todos os Períodos</option>
+                  {mesesDisponiveis.map((mes) => <option key={mes} value={mes}>{mes}</option>)}
+                </rh-search-select>
+                <rh-search-select aria-label="Filtrar por colaborador" filter-label="Colaborador" value={funcFiltro} onInput={(e) => setFuncFiltro(e.target.value)} className="w-full">
+                  <option value="todos">Todos os Colaboradores</option>
+                  {colaboradores.map((c) => <option key={c.id} value={c.cpf || c.nome}>{c.nome}</option>)}
+                </rh-search-select>
+                <rh-search-select aria-label="Filtrar por função" filter-label="Função" value={funcaoFiltro} onInput={(e) => setFuncaoFiltro(e.target.value)} className="w-full">
+                  <option value="">Todas as funções</option>{opcoesFuncoes.map((value) => <option key={value} value={value}>{value}</option>)}
+                </rh-search-select>
+                <rh-search-select aria-label="Filtrar por setor" filter-label="Setor" value={setorFiltro} onInput={(e) => setSetorFiltro(e.target.value)} className="w-full">
+                  <option value="">Todos os setores</option>{opcoesSetores.map((value) => <option key={value} value={value}>{value}</option>)}
+                </rh-search-select>
+                <rh-search-select aria-label="Filtrar por empresa" filter-label="Empresa" value={empresaFiltro} onInput={(e) => setEmpresaFiltro(e.target.value)} className="w-full">
+                  <option value="">Todas as empresas</option>{opcoesEmpresas.map((value) => <option key={value} value={value}>{value}</option>)}
+                </rh-search-select>
               </div>
 
               {/* Tabela de Absenteísmo */}
