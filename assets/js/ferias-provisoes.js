@@ -103,7 +103,10 @@ async function exportExcel(){
  });
  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Férias '+year);const workbook=new ExcelJS.Workbook();
  await workbook.xlsx.load(XLSX.write(wb,{bookType:'xlsx',type:'array'}));
- await workbook.worksheets[0].protect('',{selectLockedCells:true});
+ const report=workbook.worksheets[0];
+ // A conversão do relatorio pode omitir a altura padrão exigida no XML do Excel.
+ report.properties.defaultRowHeight??=15;
+ await report.protect('',{selectLockedCells:true});
  await RHFeriasPlanilha.addSheet(workbook,currentRows.map(row=>{
   const e=row.employee,p=row.period,v=row.provision,plan=v?V.provisionSchedule(v,RH.today()):null;
   const editable=!row.launches.some(l=>l.status==='programado')&&(plan?plan.stage==='provisionadas':row.uncovered>0);
