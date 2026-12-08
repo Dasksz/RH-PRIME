@@ -6,6 +6,13 @@ const filters=['filterFunction','filterSector','filterUnit','filterCompany','fil
 function make(tag,text,cls){const node=document.createElement(tag);if(text!==undefined)node.textContent=text;if(cls)node.className=cls;return node;}
 function message(text,error=false){$('notice').textContent=text;$('notice').classList.toggle('error',error);}
 function norm(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toUpperCase();}
+function registrationCnpj(e){
+ const raw=String(e.local_registro||'');
+ const explicit=raw.match(/\b(?:\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|\d{14})\b/)?.[0];
+ const linked=e.empresa_id==null?null:companies.find(c=>String(c.id)===String(e.empresa_id));
+ const digits=String(explicit||linked?.cnpj||'').replace(/\D/g,'');
+ return digits.length===14?digits.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,'$1.$2.$3/$4-$5'):'';
+}
 function companyLabel(e){const raw=String(e.local_registro||''),cnpj=(raw.match(/\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}/)||[])[0]?.replace(/\D/g,'')||'',company=companies.find(c=>String(c.id)===String(e.empresa_id))||companies.find(c=>(c.cnpj||'').replace(/\D/g,'')===cnpj);let city='';if(cnpj==='52522019000100'||norm(raw).includes('ILHEUS'))city='ILHÉUS';if(cnpj==='52522019000282'||norm(raw).includes('JEQUIE'))city='JEQUIÉ';return company?(company.nome+(city?' - '+city:'')):raw||'Não informado';}
 function optionsFor(id,values){const el=$(id),keep=el.values;el.replaceChildren(...[...new Map(values.filter(v=>v&&String(v).trim()).map(v=>[String(v).trim(),String(v).trim()])).values()].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(value=>new Option(value,value)));requestAnimationFrame(()=>{el.values=keep;render();});}
 function refreshFilterOptions(){optionsFor('filterFunction',employees.map(e=>e.funcao));optionsFor('filterSector',employees.map(e=>e.setor));optionsFor('filterUnit',employees.map(e=>e.unidade));optionsFor('filterCompany',employees.map(companyLabel));optionsFor('filterEmployee',employees.map(e=>e.nome));}
@@ -112,7 +119,7 @@ async function exportExcel(){
   const editable=!row.launches.some(l=>l.status==='programado')&&(plan?plan.stage==='provisionadas':row.uncovered>0);
   const right=Number(p.direito??30);
   return {editable,maxGozo:right,maxAbono:Math.max(0,Math.min(10,Math.floor(right/3)-provisionSold(p))),
-   labels:[e.nome,e.unidade||'',e.setor||'',periodLabel(p),V.format(periodDeadline(p)),new Date(V.addDays(periodDeadline(p),-30)+'T00:00:00Z'),plan?V.format(plan.start):null,plan?.gozo,plan?.abono],
+   labels:[RH.cleanCpf(e.cpf)||'',registrationCnpj(e),e.nome,e.unidade||'',e.setor||'',periodLabel(p),V.format(periodDeadline(p)),new Date(V.addDays(periodDeadline(p),-30)+'T00:00:00Z'),plan?V.format(plan.start):null,plan?.gozo,plan?.abono],
    reference:{employee:e.id,period:p.inicio,id:v?.id??null,version:v?.updated_at??null}};
  }));
  const url=URL.createObjectURL(new Blob([await workbook.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
