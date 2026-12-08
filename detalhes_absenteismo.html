@@ -45,7 +45,7 @@
       }
     </style>
       <link rel="stylesheet" href="assets/css/rh-responsive.css">
-    <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261020f"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
+    <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261208-filtros"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
 <link rel="stylesheet" href="assets/css/rh-theme.css?v=20261207-mobile"><script src="assets/js/rh-theme.js"></script>
 <style>
   .rh-absence-action{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px}
@@ -107,6 +107,14 @@
         return `${horas}:${String(minutos % 60).padStart(2, "0")}`;
       }
 
+      function formatarTotalPerdido(horasDecimais) {
+        const totalMinutos = horasParaMinutos(horasDecimais);
+        const dias = Math.floor(totalMinutos / (24 * 60));
+        const horas = Math.floor(totalMinutos / 60) % 24;
+        const minutos = totalMinutos % 60;
+        return `${dias} ${dias === 1 ? "dia" : "dias"}, ${horas} ${horas === 1 ? "hora" : "horas"} e ${minutos} ${minutos === 1 ? "minuto" : "minutos"}`;
+      }
+
       function formatarEntradaDuracao(valor) {
         return valor.replace(/^(\d+):(?=\d{3,}$)/, "$1").replace(/^(\d{2,})(\d{2})$/, "$1:$2");
       }
@@ -155,13 +163,17 @@
         const [absenteismo, setAbsenteismo] = useState([]);
         const [colaboradores, setColaboradores] = useState([]);
         const [isLoading, setIsLoading] = useState(true);
-        const [mesFiltro, setMesFiltro] = useState("todos");
+        const [mesAtual] = useState(() => {
+          const [ano, mes] = RH.today().split("-");
+          return `${mes}/${ano}`;
+        });
+        const [mesFiltro, setMesFiltro] = useState(mesAtual);
         const [funcFiltro, setFuncFiltro] = useState("todos");
         const [funcaoFiltro, setFuncaoFiltro] = useState("");
         const [setorFiltro, setSetorFiltro] = useState("");
         const [empresaFiltro, setEmpresaFiltro] = useState("");
         const [searchTerm, setSearchTerm] = useState("");
-        const [mesesDisponiveis, setMesesDisponiveis] = useState([]);
+        const [mesesDisponiveis, setMesesDisponiveis] = useState([mesAtual]);
 
         // Cadastrar Falta Modal State
         const [isModalOpen, setIsModalOpen] = useState(false);
@@ -290,7 +302,7 @@
             setAbsenteismo(absData || []);
             setColaboradores(colabData || []);
 
-            const meses = new Set();
+            const meses = new Set([mesAtual]);
             RH.absByMonth(absData || []).forEach((item) => {
               if (item.mes_ref) meses.add(item.mes_ref);
             });
@@ -578,7 +590,7 @@
                 <p style="margin: 5px 0 0 0; color: #64748b; font-size: 12px;">Período: ${periodo} | Emitido em: ${dataEmissao}</p>
               </div>
               <div style="margin-bottom: 20px;">
-                <p style="font-size: 12px; color: #334155; font-weight: bold;">Total de Horas Perdidas: <span style="color: #ef4444;">${formatarDuracao(horasParaMinutos(totais.horas_perdidas))}</span></p>
+                <p style="font-size: 12px; color: #334155; font-weight: bold;">Total de tempo perdido: <span style="color: #ef4444;">${formatarTotalPerdido(totais.horas_perdidas)}</span></p>
               </div>
               <table style="width: 100%; border-collapse: collapse; text-align: left;">
                 <thead style="background-color: #f8fafc; border-bottom: 2px solid #e2e8f0;">
@@ -692,7 +704,7 @@
                   <div>
                     <h2 className="text-lg font-bold text-slate-800">Registros de Faltas & Afastamentos</h2>
                     <p className="text-sm text-slate-500">
-                      Total acumulado no filtro: <span className="font-bold text-red-500">{formatarDuracao(horasParaMinutos(totais.horas_perdidas))} de horas perdidas</span>.
+                      Total acumulado no filtro: <span className="font-bold text-red-500">{formatarTotalPerdido(totais.horas_perdidas)}</span> perdidos.
                     </p>
                   </div>
                 </div>
@@ -722,8 +734,8 @@
               </div>
 
               {/* Filtros em Linha */}
-              <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row gap-4 items-center justify-between">
-                <div className="relative w-full md:w-80">
+              <div className="bg-white p-4 rounded-xl border border-slate-200 flex flex-col xl:flex-row gap-3 items-start xl:items-center">
+                <div className="relative w-full xl:w-56 xl:shrink-0">
                   <Search size={18} className="absolute left-3 top-1/2 transform -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
@@ -734,37 +746,15 @@
                   />
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-center gap-4 w-full md:w-auto">
-                  <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <label className="text-xs font-bold text-slate-600 uppercase whitespace-nowrap">Mês Ref:</label>
-                    <select
-                      className="bg-slate-50 border border-slate-300 text-slate-900 text-xs font-bold rounded-xl p-2.5 outline-none w-full sm:w-44 focus:ring-2 focus:ring-[#002060]"
-                      value={mesFiltro}
-                      onChange={(e) => setMesFiltro(e.target.value)}
-                    >
-                      <option value="todos">Todos os Períodos</option>
-                      {mesesDisponiveis.map((mes, idx) => (
-                        <option key={idx} value={mes}>{mes}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <label className="text-xs font-bold text-slate-600 uppercase whitespace-nowrap">Colaborador:</label>
-                    <select
-                      className="bg-slate-50 border border-slate-300 text-slate-900 text-xs font-bold rounded-xl p-2.5 outline-none w-full sm:w-56 focus:ring-2 focus:ring-[#002060]"
-                      value={funcFiltro}
-                      onChange={(e) => setFuncFiltro(e.target.value)}
-                    >
-                      <option value="todos">Todos os Colaboradores</option>
-                      {colaboradores.map((c) => (
-                        <option key={c.id} value={c.cpf || c.nome}>{c.nome}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2 w-full">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 w-full">
+                  <rh-search-select aria-label="Filtrar por mês de referência" filter-label="Mês ref." value={mesFiltro} onInput={(e) => setMesFiltro(e.target.value)} className="w-full">
+                    <option value="todos">Todos os Períodos</option>
+                    {mesesDisponiveis.map((mes) => <option key={mes} value={mes}>{mes}</option>)}
+                  </rh-search-select>
+                  <rh-search-select aria-label="Filtrar por colaborador" filter-label="Colaborador" value={funcFiltro} onInput={(e) => setFuncFiltro(e.target.value)} className="w-full">
+                    <option value="todos">Todos os Colaboradores</option>
+                    {colaboradores.map((c) => <option key={c.id} value={c.cpf || c.nome}>{c.nome}</option>)}
+                  </rh-search-select>
                   <rh-search-select aria-label="Filtrar por função" filter-label="Função" value={funcaoFiltro} onInput={(e) => setFuncaoFiltro(e.target.value)} className="w-full">
                     <option value="">Todas as funções</option>{opcoesFuncoes.map((value) => <option key={value} value={value}>{value}</option>)}
                   </rh-search-select>

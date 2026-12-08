@@ -31,7 +31,7 @@
       .rh-birthdays-dialog::backdrop { background: rgb(0 0 0 / 60%); }
     </style>
       <link rel="stylesheet" href="assets/css/rh-responsive.css">
-        <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261020f"></script><script src="assets/js/rh-scheduled-notice-files.js?v=20261020a"></script><script src="assets/js/rh-navigation.js?v=20261207-mobile"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
+        <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261208-filtros"></script><script src="assets/js/rh-scheduled-notice-files.js?v=20261020a"></script><script src="assets/js/rh-navigation.js?v=20261207-mobile"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
 <link rel="stylesheet" href="assets/css/rh-theme.css?v=20261207-mobile"><script src="assets/js/rh-theme.js"></script>
 <link rel="stylesheet" href="assets/css/rh-table-sort.css?v=20261103-all"><script src="assets/js/rh-table-sort.js?v=20261103-all"></script><script defer src="assets/js/rh-mobile-records.js?v=20261207-mobile"></script></head>
   <body class="bg-[#F8FAFC]">
@@ -501,14 +501,14 @@
                 <div className="flex flex-wrap items-end justify-between gap-3">
                   <div>
                     <label htmlFor="aniversariantes-mes" className="block text-sm font-semibold mb-1">Mês</label>
-                    <select id="aniversariantes-mes" value={mes} disabled={Boolean(gerando)} onChange={(event) => {
+                    <rh-search-select aria-label="Mês" id="aniversariantes-mes" value={mes} disabled={gerando ? "" : undefined} onInput={(event) => {
                       setMes(event.target.value);
                       setErroExportacao("");
                     }} className="rounded-xl border border-slate-200 px-3 py-2 text-sm capitalize">
                       {nomesMeses.map((nome, index) => (
                         <option key={nome} value={String(index + 1).padStart(2, "0")}>{nome}</option>
                       ))}
-                    </select>
+                    </rh-search-select>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <button type="button" onClick={baixarCsv} disabled={exportacaoIndisponivel}

@@ -39,7 +39,7 @@
     <!-- html2pdf -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
       <link rel="stylesheet" href="assets/css/rh-responsive.css">
-    <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261020f"></script><script src="assets/js/rh-navigation.js?v=20261207-mobile"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
+    <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261208-filtros"></script><script src="assets/js/rh-navigation.js?v=20261207-mobile"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#102c38">
 <link rel="stylesheet" href="assets/css/rh-equipamentos.css?v=20261118-alinhamento-estoque"><link rel="stylesheet" href="assets/css/rh-theme.css?v=20261207-mobile"><link rel="stylesheet" href="assets/css/rh-mobile-menus.css?v=20261006"><script src="assets/js/rh-theme.js"></script>
 <link rel="stylesheet" href="assets/css/rh-assets.css?v=20261118">
@@ -1855,9 +1855,9 @@
 
                   {/* Status Dropdown and Devoluções Button side-by-side */}
                   <div className="flex items-center gap-2">
-                    <select
+                    <rh-search-select aria-label="Situação"
                       value={statusFilter}
-                      onChange={(e) => {
+                      onInput={(e) => {
                         setStatusFilter(e.target.value);
                       }}
                       className="flex-1 py-3 md:py-2.5 px-3 bg-white border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#002060] shadow-sm text-[14px] md:text-xs transition-shadow focus:shadow-md text-slate-700 font-medium appearance-none truncate"
@@ -1866,7 +1866,7 @@
                       <option value="em_dia">{dashboardFilter === "equipamentos" ? "Com entrega de equipamentos" : "Entregues / Em dia"}</option>
                       {dashboardFilter !== "equipamentos" && <option value="vencido">Para verificação / Vencidos</option>}
                       <option value="sem_entrega">Sem entrega</option>
-                    </select>
+                    </rh-search-select>
 
                     <button
                       onClick={() => {

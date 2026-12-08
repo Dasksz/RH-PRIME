@@ -5,7 +5,7 @@ class Element{
 }
 function harness(client={}){
  const elements=new Map(),get=id=>{if(!elements.has(id))elements.set(id,new Element('div'));return elements.get(id);};
- const context=vm.createContext({window:{supabase:{createClient:()=>client}},RHPonto:P,RH:{today:()=> '2026-10-29',result:async p=>{const r=await p;if(r.error)throw r.error;return r.data;}},document:{getElementById:get,createElement:tag=>new Element(tag),querySelectorAll:()=>[]},crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'}});
+ const context=vm.createContext({window:{supabase:{createClient:()=>client}},RHPonto:P,RH:{today:()=> '2026-10-29',result:async p=>{const r=await p;if(r.error)throw r.error;return r.data;}},document:{addEventListener(){},getElementById:get,createElement:tag=>new Element(tag),querySelectorAll:()=>[]},crypto:{randomUUID:()=> '00000000-0000-4000-8000-000000000001'}});
  const source=fs.readFileSync(require.resolve('../assets/js/rh-ponto.js'),'utf8').replace(/action\(async\(\)=>\{profile=await RH.profile[\s\S]*$/,'');vm.runInContext(source,context);
  vm.runInContext("profile={status:'admin'};period={start:'2026-10-26',end:'2026-11-25'};summaries=[P.summarize({id:'employee-a',nome:'Ana'},[],[{inicio:'2026-10-26',fim:'2026-10-29',sucesso:true}],{...period,today:'2026-10-29',availableFrom:'2026-10-26'})];shown=summaries;absenceKind='injustificada';",context);
  return {context,get};

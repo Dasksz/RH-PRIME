@@ -15,6 +15,15 @@
       this._renderShell();
     }
 
+    static get observedAttributes() { return ['value', 'disabled']; }
+    attributeChangedCallback(name, previous, current) {
+      if (name === 'value') this.value = current;
+      if (name === 'disabled') {
+        this._trigger.disabled = current !== null;
+        if (this._trigger.disabled) this._setOpen(false);
+      }
+    }
+
     connectedCallback() {
       this._readOptions();
       this._observer = new MutationObserver(() => this._readOptions());
@@ -87,6 +96,7 @@
       const options = [...this.querySelectorAll('option')].map(option => ({ value: option.value, label: option.textContent.trim() }));
       if (options.length) {
         this._options = options;
+        if (this.hasAttribute('value')) this._value = this.getAttribute('value');
         if (!options.some(option => option.value === this._value)) this._value = options[0].value;
         this._draw();
       }

@@ -95,7 +95,7 @@ test('DELETE de falta usa id do old_record e preserva outra falta',()=>{
   assert.equal(r.action,'deleted');assert.equal(sheet.rows.length,2);assert.equal(sheet.rows[1][0],1);
 });
 test('DELETE de EPI remove a linha pelo old_record',()=>{
-  const env=environment();const headers=env.config['Controle EPI e Fardamento'].fields.slice();headers[23]='id';headers[24]='data_desligamento';headers[25]='motivo_saida';const row=[];row[1]='TESTE';row[2]='12345678901';row[23]='uuid-1';const sheet=new env.Sheet('Controle EPI e Fardamento',[headers,row]);
+  const env=environment();const config=env.config['Controle EPI e Fardamento'];const headers=config.fields.concat(config.extra);const row=[];row[1]='TESTE';row[2]='12345678901';row[headers.indexOf('id')]='uuid-1';const sheet=new env.Sheet('Controle EPI e Fardamento',[headers,row]);
   const r=webhook(env,{type:'DELETE',table:'funcionarios_epi',record:null,old_record:{id:'uuid-1',nome:'TESTE',cpf:'12345678901'}});
   assert.equal(r.action,'deleted');assert.equal(sheet.rows.length,1);
 });
@@ -110,7 +110,7 @@ test('evento atrasado recebe estado mais recente do banco',()=>{
   webhook(env,{type:'UPDATE',table:'rh_movimentacoes',record:{id:7,funcionario_nome:'ANTIGO'},old_record:{id:7}});assert.equal(sheet.rows[1][0],'ATUAL');
 });
 test('nova linha de EPI e CNPJ ficam na mesma linha',()=>{
-  const env=environment();const headers=env.config['Controle EPI e Fardamento'].fields.slice();headers[23]='id';headers[24]='data_desligamento';headers[25]='motivo_saida';const sheet=new env.Sheet('Controle EPI e Fardamento',[headers]);env.db.funcionarios_epi=[{id:'uuid-1',cpf:'12345678901',nome:'TESTE',local_registro:'NUNES & VIEIRA LOGISTICA LTDA'}];
+  const env=environment();const headers=env.config['Controle EPI e Fardamento'].fields.concat(['',''],env.config['Controle EPI e Fardamento'].extra);const sheet=new env.Sheet('Controle EPI e Fardamento',[headers]);env.db.funcionarios_epi=[{id:'uuid-1',cpf:'12345678901',nome:'TESTE',local_registro:'NUNES & VIEIRA LOGISTICA LTDA'}];
   webhook(env,{type:'INSERT',table:'funcionarios_epi',record:{id:'uuid-1'}});assert.equal(sheet.rows.length,2);assert.equal(sheet.rows[1][1],'TESTE');assert.equal(sheet.rows[1][22],'48.986.353/0001-39');
 });
 test('CPF em texto preserva zero inicial',()=>{
@@ -155,11 +155,14 @@ test('recebimento aceita entrada e remove validação herdada somente de coluna 
   env.ctx.escreverRegistroRH(sheet,config,env.ctx.layoutRH(sheet,config,false),2,{id:7,motivo_saida:'entrada'});
   assert.deepEqual(cleared,[6]);assert.deepEqual(expanded[0],['involuntario','voluntario','entrada']);assert.equal(sheet.rows[1][3],'entrada');
 });
-test('férias excluem Karina desligada apesar do acento e preservam CPF divergente',()=>{
-  const path=require('node:path');const html=fs.readFileSync(path.join(path.dirname(process.argv[2]||'integrations/google-apps-script/google_apps_script_atualizado.js'),'ferias.html'),'utf8');
-  const helper=html.match(/const isDesligado = \(f\) => \{[\s\S]*?\n        \};/)[0];
-  const ctx={movimentacoes:[{funcionario_nome:'KARINA RIBEIRO MENDONCA',data_desligamento:'2026-07-27',cpf:null}]};vm.createContext(ctx);vm.runInContext(helper+'; this.check=isDesligado;',ctx);
-  assert.equal(ctx.check({funcionario_nome:'KARINA RIBEIRO MENDONÇA'}),true);
-  ctx.movimentacoes[0].cpf='12345678901';assert.equal(ctx.check({funcionario_nome:'KARINA RIBEIRO MENDONÇA',cpf:'98765432109'}),false);
+test('filtro de férias usa o desligamento do cadastro individual mesmo com nomes iguais',()=>{
+  const source=fs.readFileSync(require.resolve('../assets/js/ferias.js'),'utf8');
+  const filterLine=source.split('\n').find(line=>line.includes("filter==='ativos'")).trim();
+  const active={nome:'KARINA RIBEIRO MENDONÇA',cpf:'98765432109'};
+  const departed={nome:'KARINA RIBEIRO MENDONCA',cpf:'12345678901',data_desligamento:'2026-07-27'};
+  const context={all:[active,departed],filter:'ativos',search:'KARINA RIBEIRO MENDONCA',status:'todos'};
+  vm.runInNewContext(filterLine,context);
+  assert.equal(context.all.length,1);
+  assert.equal(context.all[0],active);
 });
 console.log(checks + ' verificações concluídas.');

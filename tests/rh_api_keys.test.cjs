@@ -17,7 +17,7 @@ test('bootstrap nunca restaura chave privilegiada removida',()=>{
  assert.equal(props.SUPABASE_KEY,undefined);assert.throws(()=>c.verificarConexaoSupabaseRH(),/sb_secret_/);
 });
 test('nenhum consumidor público usa a anon legado',()=>{
- for(const file of ['index.html','admin.html','colaboradores.html','login.html','indicadores.html','detalhes_absenteismo.html','assets/js/automacoes.js','assets/js/documentos-web.js','assets/js/ferias.js','desktop/rhprime/config.py','supabase/functions/admin-notifications/index.ts']){
+ for(const file of ['index.html','admin.html','colaboradores.html','login.html','assets/js/rh-indicators.js','detalhes_absenteismo.html','assets/js/automacoes.js','assets/js/documentos-web.js','assets/js/ferias.js','desktop/rhprime/config.py','supabase/functions/admin-notifications/index.ts']){
   const s=fs.readFileSync(path.join(root,file),'utf8');assert.match(s,/sb_publishable_/);assert.doesNotMatch(s,/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/);assert.doesNotMatch(s,/SUPABASE_ANON_KEY|sb_secret_[A-Za-z0-9]{20}/);
  }
 });

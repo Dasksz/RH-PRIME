@@ -3,7 +3,7 @@ const P=require('../assets/js/rh-ponto-core.js');
 const source=fs.readFileSync(require.resolve('../assets/js/rh-ponto.js'),'utf8').replace(/action\(async\(\)=>\{profile=await RH.profile[\s\S]*$/,'');
 function setup(run,load=async()=>{}){
  const elements=new Map();const get=id=>{if(!elements.has(id))elements.set(id,{value:'',hidden:false,children:[],classList:{toggle(){},add(){},remove(){}},replaceChildren(...c){this.children=c;},setAttribute(k,v){this[k]=v;},getAttribute(k){return this[k];},querySelectorAll(){return [];},addEventListener(){}});return elements.get(id);};
- const context=vm.createContext({window:{supabase:{createClient:()=>({})}},RHPonto:P,RHPontoSync:{run},RH:{today:()=> '2026-10-30'},document:{getElementById:get,querySelectorAll:()=>[],createElement:()=>({})}});
+ const context=vm.createContext({window:{supabase:{createClient:()=>({})}},RHPonto:P,RHPontoSync:{run},RH:{today:()=> '2026-10-30'},document:{addEventListener(){},getElementById:get,querySelectorAll:()=>[],createElement:()=>({})}});
  vm.runInContext(source,context);context.mockLoad=load;
  vm.runInContext("profile={status:'admin'};period={start:'2026-10-26',end:'2026-11-25'};shown=[{employee:{id:'a',nome:'Ana'}}];load=mockLoad;",context);
  get('start').value='2026-10-26';get('end').value='2026-11-25';return {get,context};

@@ -81,7 +81,7 @@
     const cell=v=>'"'+(v==null?'':typeof v==='number'?num(v,2):String(v)).replace(/"/g,'""')+'"';
     const blob=new Blob(['\uFEFF'+[headings,...values].map(r=>r.map(cell).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`PRIME-RH-indicadores-${$('year').value}.csv`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  months.forEach((m,i)=>$('month').add(new Option(m,i)));$('year').addEventListener('change',render);$('month').addEventListener('change',render);$('function-filter').addEventListener('change',render);$('sector-filter').addEventListener('change',render);$('company-filter').addEventListener('change',render);$('refresh').addEventListener('click',load);$('export').addEventListener('click',csv);$('print').addEventListener('click',()=>window.print());
+  months.forEach((m,i)=>$('month').append(new Option(m,i)));$('year').addEventListener('change',render);$('month').addEventListener('change',render);$('function-filter').addEventListener('change',render);$('sector-filter').addEventListener('change',render);$('company-filter').addEventListener('change',render);$('refresh').addEventListener('click',load);$('export').addEventListener('click',csv);$('print').addEventListener('click',()=>window.print());
   let previousOverflow='';
   $('help-open').addEventListener('click',()=>{previousOverflow=document.body.style.overflow;$('indicator-help').showModal();document.body.style.overflow='hidden';});
   $('help-close').addEventListener('click',()=>$('indicator-help').close());

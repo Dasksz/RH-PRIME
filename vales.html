@@ -15,7 +15,7 @@
   <script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script>
   <script src="assets/js/rh-navigation.js?v=20261207-mobile"></script>
   <script src="assets/js/rh-install.js"></script>
-<script defer src="assets/js/rh-mobile-records.js?v=20261207-mobile"></script></head>
+<script defer src="assets/js/rh-mobile-records.js?v=20261207-mobile"></script><script src="assets/js/rh-search-select.js?v=20261208-filtros"></script></head>
 <body>
   <rh-navigation active="vales"></rh-navigation>
   <main class="vale-shell">
@@ -33,7 +33,7 @@
       <section class="vale-toolbar" aria-label="Filtros e relatório">
         <label>Competência do relatório<input id="competence" type="month"></label>
         <label>Buscar colaborador ou vale<input id="search" type="search" placeholder="Nome, descrição ou CPF"></label>
-        <label>Tipo<select id="typeFilter"><option value="todos">Todos os tipos</option><option value="vale">Vales</option><option value="multa">Multas</option><option value="outro">Outros</option></select></label>
+        <label>Tipo<rh-search-select aria-label="Tipo" id="typeFilter"><option value="todos">Todos os tipos</option><option value="vale">Vales</option><option value="multa">Multas</option><option value="outro">Outros</option></rh-search-select></label>
         <button id="refresh" class="secondary" type="button">Atualizar</button>
         <button id="export" class="export" type="button">Baixar Excel</button>
       </section>

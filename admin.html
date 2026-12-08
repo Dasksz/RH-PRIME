@@ -24,7 +24,7 @@
     <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-admin-tables.js?v=20261006"></script><link rel="stylesheet" href="assets/css/rh-admin-tables.css?v=20261006"><script src="assets/js/rh-search-focus.js?v=20261006"></script><script src="assets/js/rh-folder-choice.js?v=20261005"></script>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#102c38">
 <link rel="stylesheet" href="assets/css/rh-theme.css?v=20261207-mobile"><link rel="stylesheet" href="assets/css/rh-mobile-menus.css?v=20261006"><script src="assets/js/rh-theme.js"></script><link rel="stylesheet" href="assets/css/rh-profiles.css?v=20261111-area-checks"><script src="assets/js/rh-experience.js?v=20261111-area-manager"></script><script src="assets/js/rh-profiles.js?v=20261111-stock-and-areas"></script>
-<script defer src="assets/js/rh-mobile-records.js?v=20261207-mobile"></script></head>
+<script defer src="assets/js/rh-mobile-records.js?v=20261207-mobile"></script><script src="assets/js/rh-search-select.js?v=20261208-filtros"></script></head>
   <body class="bg-slate-100 text-slate-800 antialiased font-sans min-h-screen rh-admin">
     <div id="root"></div>
 
@@ -1238,9 +1238,9 @@
                       </div>
 
                       {/* Filter Table */}
-                      <select
+                      <rh-search-select aria-label="Histórico"
                         value={logFilter}
-                        onChange={(e) => setLogFilter(e.target.value)}
+                        onInput={(e) => setLogFilter(e.target.value)}
                         className="w-full sm:w-auto px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500 font-medium"
                       >
                         <option value="all">Todas as Tabelas</option>
@@ -1248,7 +1248,7 @@
                         <option value="funcionarios_epi">Funcionários & EPIs</option>
                         <option value="empresas">Empresas</option>
                         <option value="rh_ferias">Férias</option>
-                      </select>
+                      </rh-search-select>
                     </div>
 
                     {/* Revert Action Button */}
@@ -1462,9 +1462,9 @@
                       <p className="text-sm text-slate-400 mt-1">Filtre colaboradores ativos e aplique a mesma jornada em uma única atualização no banco e na planilha.</p>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <label className="text-xs font-bold text-slate-300">Empresa<select value={jornadaEmpresa} onChange={e=>setJornadaEmpresa(e.target.value)} className="mt-1 w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-sm"><option value="">Todas as empresas</option>{empresas.map(e=><option key={e.id} value={String(e.id)}>{e.nome}</option>)}</select></label>
-                      <label className="text-xs font-bold text-slate-300">Setor<select value={jornadaSetor} onChange={e=>setJornadaSetor(e.target.value)} className="mt-1 w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-sm"><option value="">Todos os setores</option>{[...new Set(jornadaFuncionarios.map(p=>p.setor).filter(Boolean))].sort().map(v=><option key={v}>{v}</option>)}</select></label>
-                      <label className="text-xs font-bold text-slate-300">Função<select value={jornadaFuncao} onChange={e=>setJornadaFuncao(e.target.value)} className="mt-1 w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-sm"><option value="">Todas as funções</option>{[...new Set(jornadaFuncionarios.map(p=>p.funcao).filter(Boolean))].sort().map(v=><option key={v}>{v}</option>)}</select></label>
+                      <label className="text-xs font-bold text-slate-300">Empresa<rh-search-select aria-label="Empresa" value={jornadaEmpresa} onInput={e=>setJornadaEmpresa(e.target.value)} className="mt-1 w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-sm"><option value="">Todas as empresas</option>{empresas.map(e=><option key={e.id} value={String(e.id)}>{e.nome}</option>)}</rh-search-select></label>
+                      <label className="text-xs font-bold text-slate-300">Setor<rh-search-select aria-label="Setor" value={jornadaSetor} onInput={e=>setJornadaSetor(e.target.value)} className="mt-1 w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-sm"><option value="">Todos os setores</option>{[...new Set(jornadaFuncionarios.map(p=>p.setor).filter(Boolean))].sort().map(v=><option key={v}>{v}</option>)}</rh-search-select></label>
+                      <label className="text-xs font-bold text-slate-300">Função<rh-search-select aria-label="Função" value={jornadaFuncao} onInput={e=>setJornadaFuncao(e.target.value)} className="mt-1 w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-sm"><option value="">Todas as funções</option>{[...new Set(jornadaFuncionarios.map(p=>p.funcao).filter(Boolean))].sort().map(v=><option key={v}>{v}</option>)}</rh-search-select></label>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 border-t border-slate-700 pt-4">
                       <label className="text-xs font-bold text-slate-300">Horas semanais<input type="number" min="1" max="168" step="0.01" value={jornadaSemanal} onChange={e=>setJornadaSemanal(e.target.value)} className="mt-1 w-full p-3 rounded-xl bg-slate-900 border border-slate-700 text-sm" /></label>
