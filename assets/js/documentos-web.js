@@ -8,7 +8,7 @@ async function action(fn){if(busy)return;busy=true;document.querySelectorAll('bu
 const employee=id=>employees.find(e=>e.id===id);
 function td(row,text){const c=document.createElement('td');c.textContent=text||'—';row.append(c);return c;}
 function resetLocal(){localBatchId=null;localDocs.forEach(d=>d.objectUrl&&URL.revokeObjectURL(d.objectUrl));localDocs=[];el('preview').replaceChildren();}
-function renderLocal(){el('preview').replaceChildren();localDocs.forEach(d=>{const r=document.createElement('tr'),c=td(r,''),check=document.createElement('input');check.type='checkbox';check.disabled=!!d.error||d.imported;check.checked=d.selected;check.onchange=()=>d.selected=check.checked;c.replaceChildren(check);td(r,d.employee?.nome);td(r,d.source+' · '+d.first+'–'+d.last);td(r,d.imported?'Importado':d.error||'Pronto');const a=document.createElement('a');a.href=d.objectUrl;a.download=d.filename;a.textContent='Conferir PDF';td(r,'').replaceChildren(a);el('preview').append(r);});}
+function renderLocal(){el('preview').replaceChildren();localDocs.forEach(d=>{const r=document.createElement('tr'),c=td(r,''),check=document.createElement('input');check.type='checkbox';check.disabled=!!d.error||d.imported;check.checked=d.selected;check.onchange=()=>d.selected=check.checked;c.replaceChildren(check);td(r,d.employee?.nome);td(r,d.source+' · '+d.first+'–'+d.last);td(r,d.reviewed?(d.imported?'Na fila do Drive, sem aviso':'Desconsiderado'):d.imported?'Importado':d.error||'Pronto');const a=document.createElement('a');a.href=d.objectUrl;a.download=d.filename;a.textContent='Conferir PDF';td(r,'').replaceChildren(a);el('preview').append(r);});}
 el('analyze').onclick=()=>action(async()=>{
  const files=[...(el('pdfFiles').files.length?el('pdfFiles').files:el('pdfFolder').files)].filter(f=>/\.pdf$/i.test(f.name));const count=Number(el('pages').value);
  if(!files.length||!Number.isInteger(count)||count<1||count>100)throw Error('Escolha PDFs e uma quantidade válida de páginas.');
@@ -33,20 +33,79 @@ el('analyze').onclick=()=>action(async()=>{
  renderLocal();notice(localDocs.length+' documentos preparados localmente. Confira os PDFs e selecione quem deseja baixar para o Facilita Ponto.');
 });
 el('all').onclick=()=>{localDocs.forEach(d=>d.selected=!d.error&&!d.imported);renderLocal();};el('none').onclick=()=>{localDocs.forEach(d=>d.selected=false);renderLocal();};
-el('upload').onclick=()=>action(async()=>{
- const selected=localDocs.filter(d=>d.selected&&!d.error&&!d.imported);if(!selected.length)throw Error('Selecione documentos prontos.');
- if(!confirm('Importar '+selected.length+' PDFs selecionados para armazenamento privado e fila de upload do Drive? Nenhuma mensagem será enviada nesta etapa.'))return;
- let batchId=localBatchId;
+async function importDriveDocuments(selected, archiveOnly=false){
+ let batchId=archiveOnly?null:localBatchId;
  for(const d of selected){
   const duplicate=await RH.result(client.from('rh_delivery_documents').select('id,status').eq('funcionario_id',d.employee.id).eq('document_type',d.kind).eq('period',d.period).eq('sha256',d.sha256));
   if(duplicate.length){d.imported=true;d.selected=false;continue;}
-  if(!batchId)localBatchId=batchId=await RH.result(client.rpc('rh_create_delivery_batch',{p_name:el('batchName').value.trim()||d.kind+' · '+d.period+' · '+new Date().toLocaleString('pt-BR'),p_type:d.kind,p_period:d.period}));
+  if(!batchId)batchId=await RH.result(client.rpc('rh_create_delivery_batch',{p_name:el('batchName').value.trim()||d.kind+' · '+d.period+' · '+new Date().toLocaleString('pt-BR'),p_type:d.kind,p_period:d.period}));
   const path=d.id+'.pdf';const {error}=await client.storage.from('rh-documentos').upload(path,new Blob([d.bytes],{type:'application/pdf'}),{contentType:'application/pdf',upsert:false});if(error)throw error;
-  try{await RH.result(client.from('rh_delivery_documents').insert({id:d.id,funcionario_id:d.employee.id,document_type:d.kind,period:d.period,filename:d.filename,sha256:d.sha256,storage_path:path,batch_id:batchId,...(vacation?{vacation_period_id:vacation.id}:{})}).select(),true);}catch(e){await client.storage.from('rh-documentos').remove([path]);throw e;}
+  try{await RH.result(client.from('rh_delivery_documents').insert({id:d.id,funcionario_id:d.employee.id,document_type:d.kind,period:d.period,filename:d.filename,sha256:d.sha256,storage_path:path,batch_id:batchId,...(archiveOnly?{archive_only:true}:{}),...(vacation?{vacation_period_id:vacation.id}:{})}).select(),true);}catch(e){await client.storage.from('rh-documentos').remove([path]);throw e;}
   d.imported=true;d.selected=false;renderLocal();
  }
- if(!batchId){await refresh();notice('Os PDFs selecionados já constam no histórico; nenhum lote duplicado foi criado.');return;}selectedBatch=batchId;await refresh();notice('Documentos importados. Ative o processamento de uploads e acompanhe. O envio ao n8n requer aprovação posterior.');
+ if(!archiveOnly)localBatchId=batchId;
+ return batchId;
+}
+
+el('upload').onclick=()=>action(async()=>{
+ const selected=localDocs.filter(d=>d.selected&&!d.error&&!d.imported);
+ if(!selected.length)throw Error('Selecione documentos prontos.');
+ if(!confirm('Importar '+selected.length+' PDFs selecionados para a fila do Drive?'))return;
+ const batchId=await importDriveDocuments(selected);
+ if(batchId)selectedBatch=batchId;
+ await refresh();
+ notice(batchId?'Documentos importados para processamento no Drive.':'Os PDFs já constam no histórico.');
 });
+
+async function reviewPendingPdfs(){
+ const pending=localDocs.filter(d=>d.error&&!d.imported&&!d.reviewed);
+ if(!pending.length)return true;
+ const dialog=el('reviewPdfs'), rows=el('reviewPdfRows');
+ rows.replaceChildren();
+ const choices=pending.map(d=>{
+  const row=document.createElement('fieldset');
+  const title=document.createElement('legend');
+  title.textContent=(d.employee?.nome||'Titular a confirmar')+' · páginas '+d.first+'–'+d.last;
+  const detail=document.createElement('p');
+  detail.textContent=d.error;
+  const pdf=document.createElement('a');
+  pdf.href=d.objectUrl;pdf.target='_blank';pdf.rel='noopener';pdf.textContent='Conferir PDF';
+  const outcome=document.createElement('select');
+  outcome.setAttribute('aria-label','Ação para páginas '+d.first+' a '+d.last);
+  outcome.required=true;
+  outcome.add(new Option('Escolha uma ação',''));
+  outcome.add(new Option('Desconsiderar','skip'));
+  if(!vacation&&d.bytes.byteLength<=10485760&&/^(0[1-9]|1[0-2])\/\d{4}$/.test(d.period))outcome.add(new Option('Salvar no Drive','archive'));
+  row.append(title,detail,pdf,outcome);
+  let owner;
+  if(!d.employee){
+   owner=document.createElement('select');
+   owner.setAttribute('aria-label','Titular confirmado das páginas '+d.first+' a '+d.last);
+   owner.add(new Option('Confirme o titular no PDF',''));
+   for(const e of [...employees].sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')))owner.add(new Option(e.nome,e.id));
+   owner.hidden=true;
+   outcome.onchange=()=>{owner.required=outcome.value==='archive';owner.hidden=!owner.required;};
+   row.append(owner);
+  }
+  rows.append(row);
+  return {d,outcome,owner};
+ });
+ dialog.querySelectorAll('button').forEach(button=>button.disabled=false);
+ dialog.returnValue='';
+ const result=await new Promise(resolve=>{
+  dialog.addEventListener('close',()=>resolve(dialog.returnValue),{once:true});
+  dialog.showModal();
+ });
+ if(result!=='continue')return false;
+ const archive=choices.filter(c=>c.outcome.value==='archive').map(({d,owner})=>{
+  const recipient=d.employee||employee(owner.value);
+  return {...d,employee:recipient,filename:RHDocuments.documentFilename(recipient,d.kind,d.period)};
+ });
+ await importDriveDocuments(archive,true);
+ for(const {d,outcome} of choices){d.reviewed=true;d.imported=outcome.value==='archive';}
+ renderLocal();
+ return true;
+}
 function batchDocs(){return queueDocs.filter(d=>(d.batch_id||'no-batch')===selectedBatch);}
 function batchStats(docs){const counts={};docs.forEach(d=>counts[d.status]=(counts[d.status]||0)+1);return docs.length+' documentos · '+(counts.ready||0)+' prontos · '+(counts.failed||0)+' com falha · '+(counts.prepared||0)+' aguardando upload · '+(counts.uploading||0)+' em upload · '+((counts.queued||0)+(counts.sending||0))+' em envio · '+(counts.accepted||0)+' aceitos pelo n8n'+(counts.uncertain?' · '+counts.uncertain+' incertos':'');}
 function renderBatches(){const list=batches.slice();if(queueDocs.some(d=>!d.batch_id))list.push({id:'no-batch',name:'Documentos sem lote / anexados por link',created_at:queueDocs.find(d=>!d.batch_id).created_at,legacy:true});el('batches').replaceChildren();list.sort((a,b)=>b.created_at.localeCompare(a.created_at)).forEach(b=>{const card=document.createElement('article');card.className='batch-card';const h=document.createElement('h3');h.textContent=b.name;const date=document.createElement('p');date.textContent=new Date(b.created_at).toLocaleString('pt-BR')+' · '+(b.document_type||'Documentos')+' · '+(b.period||'');const stats=document.createElement('p');stats.textContent=batchStats(queueDocs.filter(d=>(d.batch_id||'no-batch')===b.id));const open=document.createElement('button');open.textContent='Abrir lote e conferir documentos';open.onclick=()=>{selectedBatch=b.id;renderQueue();el('batchDetail').scrollIntoView({behavior:'smooth',block:'start'});};card.append(h,date,stats);if(b.legacy){const note=document.createElement('small');note.textContent='Agrupamento de registros anteriores; a identificação original do lote não era armazenada.';card.append(note);}card.append(open);el('batches').append(card);});if(!list.length)el('batches').textContent='Nenhum lote importado.';}

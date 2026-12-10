@@ -69,6 +69,7 @@ function permissoesDocumentoDriveRH(fileId){
  return permissions;
 }
 function garantirLeituraPublicaDocumentoRH(d){
+ if(d.archive_only)return;
  if(d.source!=='upload')return;
  const fileId=idDriveRH(d.drive_file_id);
  const file=apiDriveRH('files/'+fileId,'get',undefined,{fields:'id,mimeType,trashed,appProperties'});
@@ -81,7 +82,7 @@ function garantirLeituraPublicaDocumentoRH(d){
  atualizarDocumentoRH(d,{drive_public_reader_at:new Date().toISOString(),drive_access_error:null});
 }
 function liberarLeituraDocumentosPendentesRH(deadline,limit){
- const docs=bancoDocumentosRH('rh_delivery_documents','get','source=eq.upload&drive_file_id=not.is.null&drive_public_reader_at=is.null&status=in.(ready,queued,sending,accepted,uncertain,failed)&order=updated_at.asc&limit='+(limit||5));
+ const docs=bancoDocumentosRH('rh_delivery_documents','get','source=eq.upload&archive_only=eq.false&drive_file_id=not.is.null&drive_public_reader_at=is.null&status=in.(ready,queued,sending,accepted,uncertain,failed)&order=updated_at.asc&limit='+(limit||5));
  const result={verificados:0,falhas:0};
  for(const d of docs){
   if(Date.now()>deadline-20000)break;
@@ -100,11 +101,12 @@ function liberarLeituraDocumentosExistentesRH(){
 }
 function importarDocumentoDriveRH(d,s){
  const employee=bancoDocumentosRH('funcionarios_epi','get','id=eq.'+d.funcionario_id)[0];
- if(!employee||employee.data_desligamento)throw Error('Cadastro indisponível ou colaborador desligado');
+ if(!employee||(!d.archive_only&&employee.data_desligamento))throw Error('Cadastro indisponível ou colaborador desligado');
  const link=bancoDocumentosRH('rh_drive_links','get','funcionario_id=eq.'+d.funcionario_id)[0];
  if(!link || link.template_pending)throw Error('Processe primeiro a pasta do colaborador no painel de automações.');
  const folder=pastaDriveRH(link.folder_id);
- if(!(folder.parents||[]).includes(s.active_folder_id))throw Error('Pasta não está na raiz de ativos.');
+ const root=d.archive_only&&employee.data_desligamento?s.former_folder_id:s.active_folder_id;
+ if(!(folder.parents||[]).includes(root))throw Error('Pasta fora da raiz esperada. Confira o vínculo em Automações.');
  if((folder.appProperties||{}).rh_employee_id && folder.appProperties.rh_employee_id!==d.funcionario_id)throw Error('Pasta vinculada a outro colaborador.');
  const existing=listarDriveRH("appProperties has { key='rh_delivery_id' and value='"+d.id+"' }");
  if(existing.length>1)throw Error('Documento duplicado no Drive; revise.');
@@ -133,12 +135,14 @@ function importarDocumentoDriveRH(d,s){
  }
  // Arquivo privado: a aprovação precisa de um link cujo acesso ao destinatário foi conferido.
  atualizarDocumentoRH(d,{drive_file_id:file.id,link:'https://drive.google.com/file/d/'+file.id+'/view'});
- garantirLeituraPublicaDocumentoRH(Object.assign({},d,{drive_file_id:file.id}));
- atualizarDocumentoRH(d,{status:'ready',drive_file_id:file.id,link:'https://drive.google.com/file/d/'+file.id+'/view',error:null});
- tentarLimparCopiaDocumentoRH(Object.assign({},d,{drive_file_id:file.id,status:'ready'}));
+ if(!d.archive_only)garantirLeituraPublicaDocumentoRH(Object.assign({},d,{drive_file_id:file.id}));
+ const status=d.archive_only?'cancelled':'ready';
+ atualizarDocumentoRH(d,{status,drive_file_id:file.id,link:'https://drive.google.com/file/d/'+file.id+'/view',error:null});
+ tentarLimparCopiaDocumentoRH(Object.assign({},d,{drive_file_id:file.id,status}));
 }
 function telefoneDocumentoRH(value){let p=String(value||'').replace(/\D/g,'');if(p.length===10||p.length===11)p='55'+p;if(!/^55[1-9]\d\d{8,9}$/.test(p))throw Error('WhatsApp inválido');return p;}
 function enviarDocumentoN8NRH(d){
+ if(d.archive_only)throw Error('Documento reservado para arquivamento.');
  const e=bancoDocumentosRH('funcionarios_epi','get','id=eq.'+d.funcionario_id)[0];
  if(!e||e.data_desligamento)throw Error('Colaborador desligado ou indisponível');
  if(telefoneDocumentoRH(e.whatsapp)!==d.phone)throw Error('WhatsApp mudou após aprovação. Cancele e revise antes de enviar.');

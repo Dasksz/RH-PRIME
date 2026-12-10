@@ -18,6 +18,7 @@
   const key=JSON.stringify(selected.map(d=>[d.id,d.sha256]).sort());
   if(!exportIds.has(key))exportIds.set(key,crypto.randomUUID());
   const id=exportIds.get(key),name=el('batchName').value.trim()||kind+' · '+period;
+  if(!await reviewPendingPdfs())return;
   const manifest={format:'rh-facilita-export-v1',id,name,kind,period,documents:selected.map(d=>({employee_id:d.employee.id,filename:d.filename,sha256:d.sha256}))};
   const zip=new JSZip();selected.forEach(d=>zip.file(d.filename,d.bytes));
   zip.file('_controle_do_lote/manifest.json',JSON.stringify(manifest,null,2));
