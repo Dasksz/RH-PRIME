@@ -6,7 +6,7 @@ const RHFeriasPlanilha = (() => {
  const previousHeaders=[...legacyHeaders.slice(0,5),'Conceder até',...legacyHeaders.slice(5)];
  const v3Headers=['CPF','CNPJ da empresa de registro',...previousHeaders];
  const headers=[...v3Headers.slice(0,8),'Situação','Saldo registrado',...v3Headers.slice(8)];
- const version='RH-FERIAS-4';
+ const version='RH-FERIAS-5';
  const editableColumns=[14,15,16];
  const [proposedStart,gozoDays]=editableColumns;
  const blank=value=>value==null||typeof value==='string'&&!value.trim();
@@ -33,13 +33,12 @@ const RHFeriasPlanilha = (() => {
    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF123B59'}};
   });
   for(const record of records){
-   const row=sheet.addRow([...record.labels,null,null,null,record.editable?JSON.stringify(record.reference):null]);
+   const row=sheet.addRow([...record.labels,null,null,null,record.editable?JSON.stringify({...record.reference,identity:[record.labels[0],record.labels[2],record.labels[5]]}):null]);
    row.font={name:'Aptos',size:10};
    for(const col of [7,8,11])row.getCell(col).numFmt='dd/mm/yyyy';
    if(!record.editable)continue;
    for(const col of editableColumns){
     const cell=row.getCell(col);
-    cell.protection={locked:false};
     cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE4F2EA'}};
     cell.dataValidation={allowBlank:true,showInputMessage:true,showErrorMessage:true,errorStyle:'stop',
      ...(col===proposedStart?{type:'date',operator:'between',formulae:[new Date(Date.UTC(1900,0,1)),new Date(Date.UTC(9999,11,31))],promptTitle:'Data de início',prompt:'Use DD/MM/AAAA. De segunda a quarta, exceto feriado nacional.',error:'Digite uma data válida.'}:
@@ -47,15 +46,16 @@ const RHFeriasPlanilha = (() => {
     if(col===proposedStart)cell.numFmt='dd/mm/yyyy';
    }
   }
-  // No Excel, uma aba protegida só permite usar filtros já criados.
-  sheet.autoFilter='A3:P'+sheet.rowCount;
-  await sheet.protect('',{selectLockedCells:true,selectUnlockedCells:true,autoFilter:true});
+  // O Excel não ordena intervalos protegidos com células bloqueadas.
+  // A referência oculta faz parte do filtro para acompanhar a linha ao ordenar.
+  sheet.autoFilter='A3:Q'+sheet.rowCount;
  }
 
  function rows(workbook, parseDate){
   const sheet=workbook.getWorksheet(sheetName);
   const layouts=[
-   {marker:'Q1',version,headers,columns:editableColumns,reference:17},
+   {marker:'Q1',version,headers,columns:editableColumns,reference:17,checkIdentity:true},
+   {marker:'Q1',version:'RH-FERIAS-4',headers,columns:editableColumns,reference:17},
    {marker:'O1',version:'RH-FERIAS-3',headers:v3Headers,columns:[12,13,14],reference:15},
    {marker:'M1',version:'RH-FERIAS-2',headers:previousHeaders,columns:[10,11,12],reference:13},
    {marker:'L1',version:'RH-FERIAS-1',headers:legacyHeaders,columns:[9,10,11],reference:12}
@@ -75,6 +75,7 @@ const RHFeriasPlanilha = (() => {
    try{
     const ref=JSON.parse(row.getCell(layout.reference).value);
     if(!ref||typeof ref.employee!=='string'||!parseDate(ref.period)||keys.has(ref.employee+'|'+ref.period))throw Error('Linha sem referência editável ou duplicada.');
+    if(layout.checkIdentity&&(!Array.isArray(ref.identity)||ref.identity.length!==3||[1,3,6].some((col,i)=>String(row.getCell(col).value??'')!==ref.identity[i])))throw Error('Os dados da linha não correspondem à referência. Ordene a linha inteira ou exporte uma nova planilha.');
     keys.add(ref.employee+'|'+ref.period);
     const literal=(value,min,max)=>{
      if(blank(value))return null;
