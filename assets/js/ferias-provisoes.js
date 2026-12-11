@@ -87,97 +87,73 @@ function currentVacationForExcel(row,plan,today){
   ||(!plan&&scheduled.find(item=>V.vacationStage(item.inicio,item.fim,today)==='provisionadas'));
  return launch?{start:launch.inicio,gozo:Number(launch.dias_gozo||0),abono:Number(launch.dias_abono||0)}:plan;
 }
-function teamVacationRows(today=RH.today()){
- const dateCell=value=>V.parse(value)?new Date(V.parse(value)+'T00:00:00Z'):null;
- const span=p=>p&&V.parse(p.inicio)&&V.parse(p.fim)?periodLabel(p):'';
- const concessionStart=p=>p&&V.parse(p.fim)?dateCell(V.addDays(p.fim,1)):null;
- const due=p=>p?dateCell(periodDeadline(p)):null;
- return employees.filter(e=>{
+function planningExcelRecords(today=RH.today()){
+ const dateCell=value=>{const iso=V.parse(value);return iso?new Date(iso+'T00:00:00Z'):null;};
+ const employeeRows=employees.filter(e=>{
   const end=V.parse(e.data_desligamento),start=V.parse(e.admissao);
   return (!e.data_desligamento||(end&&end>today))&&(!start||start<=today)&&matchFilters(e);
- }).sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR')).map(e=>{
+ }).sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR'));
+ return employeeRows.flatMap(e=>{
   const all=periodsFor(e).filter(p=>V.parse(p.inicio)&&V.parse(p.fim));
-  const acquired=all.filter(p=>p.fim<today);
-  const balance=p=>p.id?V.totals(p,launches).balance:null;
-  const source=p=>p.id?'Registrado':'Projetado';
-  const lastAcquired=acquired[acquired.length-1];
-  // Sem registro, ciclos antigos não comprovam saldo ou vencimento pendente.
-  const open=acquired.filter(p=>p.id?balance(p)>0:p===lastAcquired);
-  const forming=all.find(p=>p.inicio<=today&&p.fim>=today);
-  const primary=open[0]||forming||all.find(p=>p.inicio>today);
-  const next=primary&&all.find(p=>p.inicio>primary.inicio&&(!p.id||balance(p)>0));
-  const planned=primary?.id?launches.filter(l=>l.periodo_id===primary.id&&l.status==='programado'&&V.parse(l.inicio)&&V.parse(l.fim)):[];
-  const provision=primary&&activeProvision(e,primary.inicio);
-  const plan=provision?V.provisionSchedule(provision,today):null;
-  let status='Sem período identificável';
-  if(primary){
-   if(planned.some(l=>launchInProgress(l,today)))status='Em gozo · saldo registrado';
-   else if(primary.fim<today&&primary.id&&periodDeadline(primary)<today)status='Vencido com saldo';
-   else if(primary.fim>=today){
-    status=primary.inicio>today?'Futuro':'Em aquisição';
-    if(planned.some(l=>l.inicio>today))status+=' · programado';
-    else if(plan?.stage==='provisionadas')status+=' · provisionado';
-   }else if(planned.some(l=>l.inicio>today))status='Férias programadas';
-   else if(planned.some(l=>l.fim<today))status='Gozo aguardando baixa';
-   else if(plan?.stage==='em_andamento')status='Em gozo previsto · conferir';
-   else if(plan?.stage==='provisionadas')status='Férias provisionadas';
-   else if(plan)status='Provisão passada · conferir';
-   else status=primary.id?'Em concessão · saldo registrado':'Adquirido · conferir histórico';
+  const known=new Set(all.map(p=>p.inicio));
+  const active=provisions.filter(v=>v.funcionario_id===e.id&&v.status==='ativa');
+  const planByStart=new Map(active.map(v=>[v.periodo_inicio,v]));
+  for(const v of active){
+   if(!known.has(v.periodo_inicio)&&V.parse(v.periodo_inicio)&&V.parse(v.periodo_fim)){
+    all.push({inicio:v.periodo_inicio,fim:v.periodo_fim,direito:30,provisionOnly:true});
+    known.add(v.periodo_inicio);
+   }
   }
-  return [e.nome||'',e.unidade||'',e.setor||'',e.funcao||'',companyLabel(e),dateCell(e.admissao),status,span(primary),concessionStart(primary),due(primary),primary?dateCell(planningCutoff(primary)):null,primary?dateCell(planningDate(primary)):null,primary&&primary.fim<today&&primary.id?balance(primary):null,primary?source(primary):'',span(next),concessionStart(next),due(next)];
+  all.sort((a,b)=>a.inicio.localeCompare(b.inicio));
+  const acquired=all.filter(p=>p.fim<today);
+  const lastAcquired=acquired.at(-1);
+  const forming=all.find(p=>p.inicio<=today&&p.fim>=today);
+  const records=all.flatMap(p=>{
+   const actual=p.id?V.totals(p,launches):null;
+   const v=planByStart.get(p.inicio),plan=v?V.provisionSchedule(v,today):null;
+   const scheduled=(actual?.items||[]).filter(l=>l.status==='programado');
+   if(actual&&actual.balance<=0&&!scheduled.length)return [];
+   if(p.inicio>today&&!v&&!scheduled.length)return [];
+   // Only the latest unrecorded acquisition is useful as a projection. Never
+   // turn earlier missing history into a confirmed outstanding balance.
+   if(p.fim<today&&!actual&&!v&&p!==lastAcquired)return [];
+   if(p.fim>=today&&p.inicio<=today&&p!==forming&&!v&&!scheduled.length)return [];
+   const current=currentVacationForExcel({launches:scheduled},plan,today);
+   const overdue=p.fim<today&&actual&&actual.balance>0&&periodDeadline(p)<today;
+   const starting=scheduled.some(l=>launchInProgress(l,today));
+   const future=scheduled.some(l=>V.parse(l.inicio)&&l.inicio>today);
+   const past=scheduled.some(l=>V.parse(l.fim)&&l.fim<today);
+   let status=p.inicio>today?'Futuro':p.fim>=today?'Em aquisição':actual?(overdue?'Vencido com saldo':'Em concessão'):'Projetado · conferir histórico';
+   if(starting)status=p.fim>=today?status+' · em gozo':'Em gozo';
+   else if(future)status=overdue?'Vencido · programado':p.fim>=today?status+' · programado':'Férias programadas';
+   else if(past)status=overdue?'Vencido · aguardando baixa':'Gozo aguardando baixa';
+   else if(scheduled.length)status+=' · conferir programação';
+   else if(plan?.stage==='provisionadas')status=overdue?'Vencido · provisionado':p.fim>=today?status+' · provisionado':'Férias provisionadas';
+   else if(plan)status=overdue?'Vencido · conferir provisão':'Conferir provisão';
+   const right=Number(p.direito??30),maxGozo=Math.min(30,Math.floor(actual?.balance??right));
+   const maxAbono=Math.max(0,Math.min(10,Math.floor(right/3)-provisionSold(p),maxGozo-1));
+   const editable=maxGozo>=1&&!p.provisionOnly&&!scheduled.length
+    &&(plan?plan.stage==='provisionadas':Boolean(actual||p===forming));
+   return [{
+    employee:e.id,editable,maxGozo,maxAbono,
+    labels:[RH.cleanCpf(e.cpf)||'',registrationCnpj(e),e.nome,e.unidade||'',e.setor||'',periodLabel(p),dateCell(periodDeadline(p)),dateCell(planningCutoff(p)),status,p.fim<today&&actual?Math.max(0,actual.balance):null,dateCell(current?.start),current?.gozo,current?.abono],
+    reference:{employee:e.id,period:p.inicio,id:v?.id??null,version:v?.updated_at??null}
+   }];
+  });
+  return records.length?records:[{
+   employee:e.id,editable:false,labels:[RH.cleanCpf(e.cpf)||'',registrationCnpj(e),e.nome,e.unidade||'',e.setor||'',null,null,null,'Sem período identificável',null,null,null,null],reference:null
+  }];
  });
 }
 async function exportExcel(){
- if(!window.XLSX||!window.ExcelJS){message('A biblioteca para gerar o Excel não carregou. Atualize a página e tente novamente.',true);return;}
- const headers=['Colaborador','CPF','Função','Setor','Filial','Empresa registrada','Período aquisitivo','Situação','Datas / vencimento','Dias gozados','Dias abonados','Dias provisionados','Saldo pendente','Observação','Vencimento oficial','Limite interno de início','Planejar a partir de','Origem do saldo','Dias sem cobertura'];
- const exportRows=currentRows.map(row=>{
-  const e=row.employee,p=row.period,entries=row.launches||[],info=periodInfo(e,p.inicio||p.periodo_inicio),completed=entries.filter(l=>l.status==='concluido'),used=completed.reduce((n,l)=>n+Number(l.dias_gozo||0),0),sold=completed.reduce((n,l)=>n+Number(l.dias_abono||0),0),dates=entries.map(l=>(launchInProgress(l)?'Em andamento: ':'')+(l.inicio&&l.fim?V.format(l.inicio)+' a '+V.format(l.fim):'Datas não detalhadas')).join(' | ');
-  const common=[e.nome,RH.cleanCpf(e.cpf)||'',e.funcao||'',e.setor||'',e.unidade||'',companyLabel(e),periodLabel(p)];
-  if(row.type==='taken')return [...common,'Férias gozadas',dates,used,sold,'',row.balance??info?.actualBalance??'',entries.map(l=>l.observacao).filter(Boolean).join(' | ')];
-  if(row.plan)return [...common,V.stageLabels[row.plan.stage],V.format(row.plan.start)+' a '+V.format(row.plan.end),used,sold,row.provision.dias_provisionados,row.balance,row.provision.observacao||''];
-  if(row.type==='provision')return [...common,row.ongoingDays||row.ongoingAbono?'Em andamento':entries.some(l=>l.status==='programado'&&V.vacationStage(l.inicio,l.fim,RH.today())==='concluidas')?'Concluídas':row.scheduledDays?'Férias programadas':'Provisionadas',[dates,row.provision?'Início previsto: '+V.format(row.provision.data_inicio):'',row.ongoingDays?'Coberto por gozo em andamento':''].filter(Boolean).join(' | '),used,sold,Math.max(Number(row.provision?.dias_provisionados||0),Number(row.scheduledDays||0))||'',row.projectedBalance??row.balance??info?.actualBalance??'',row.provision?.observacao||''];
-  return [...common,'Saldo pendente sem cobertura',[dates,row.provision?(row.provision.data_inicio>planningCutoff(p)?'Provisão fora do prazo: ':'Provisão parcial: ')+Number(row.provision.dias_provisionados)+' dias · início '+V.format(row.provision.data_inicio):''].filter(Boolean).join(' | '),used,sold,Math.max(Number(row.provision?.dias_provisionados||0),Number(row.scheduledDays||0))||'',row.projectedBalance??row.uncovered??row.balance??'',entries.map(l=>l.observacao).filter(Boolean).join(' | ')||'Pendente de provisão'];
- });
- currentRows.forEach((row,index)=>{
-  const p=row.period,excelDate=date=>Math.round((Date.parse(date+'T00:00:00Z')-Date.UTC(1899,11,30))/86400000);
-  exportRows[index].push(excelDate(periodDeadline(p)),excelDate(planningCutoff(p)),excelDate(planningDate(p)),
-   row.projected?(p.id?'Projetado':'Projetado pela admissão'):'Registrado',row.uncovered);
- });
- const statusValues=$('filterSituation').values,statusLabels=[...$('filterSituation').querySelectorAll('option')].filter(o=>statusValues.includes(o.value)).map(o=>o.textContent.trim()),filterText=[...filters.map(id=>{const values=$(id).values;return values.length?$(id).getAttribute('filter-label')+': '+values.join(', '):'';}),statusLabels.length?'Situação: '+statusLabels.join(', '):''].filter(Boolean).join(' | ')||'Sem filtros adicionais';
- const counts={taken:currentRows.filter(row=>row.type==='taken').length,provision:currentRows.filter(row=>row.type==='provision').length,pending:currentRows.filter(row=>row.type==='deadline').length},countLabel=count=>count+' '+(count===1?'registro':'registros'),summaryRow=Array(headers.length).fill('');summaryRow[0]='VERDE · Férias gozadas: '+countLabel(counts.taken);summaryRow[4]='AMARELO · Provisionadas / em andamento: '+countLabel(counts.provision);summaryRow[9]='VERMELHO · Sem provisão completa: '+countLabel(counts.pending);
- const periodText=month?new Date(month+'-01T12:00:00Z').toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}):'Ano '+year+' · vencimentos até '+V.format(annualDeadline()),data=[['PRIME RH · FÉRIAS — '+periodText],['Gerado em '+new Date().toLocaleString('pt-BR')+' · '+filterText],summaryRow,headers,...exportRows],ws=XLSX.utils.aoa_to_sheet(data),lastCol=headers.length-1;
- ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:lastCol}},{s:{r:1,c:0},e:{r:1,c:lastCol}},{s:{r:2,c:0},e:{r:2,c:3}},{s:{r:2,c:4},e:{r:2,c:8}},{s:{r:2,c:9},e:{r:2,c:lastCol}}];ws['!cols']=[{wch:32},{wch:16},{wch:28},{wch:20},{wch:16},{wch:36},{wch:27},{wch:30},{wch:44},{wch:15},{wch:15},{wch:20},{wch:18},{wch:40},{wch:18},{wch:20},{wch:20},{wch:25},{wch:17}];ws['!rows']=[{hpt:28},{hpt:24},{hpt:34},{hpt:32},...exportRows.map(()=>({hpt:38}))];ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:3,c:0},e:{r:Math.max(3,data.length-1),c:lastCol}})};
- const border={top:{style:'thin',color:{rgb:'D6E0E5'}},bottom:{style:'thin',color:{rgb:'D6E0E5'}},left:{style:'thin',color:{rgb:'D6E0E5'}},right:{style:'thin',color:{rgb:'D6E0E5'}}};
- for(let c=0;c<=lastCol;c++){const title=ws[XLSX.utils.encode_cell({r:0,c})],note=ws[XLSX.utils.encode_cell({r:1,c})],head=ws[XLSX.utils.encode_cell({r:3,c})];if(title)title.s={font:{name:'Aptos Display',sz:16,bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'062A45'}},alignment:{vertical:'center',horizontal:'left'}};if(note)note.s={font:{name:'Aptos',sz:10,italic:true,color:{rgb:'445965'}},fill:{fgColor:{rgb:'EAF0F3'}},alignment:{vertical:'center',horizontal:'left'}};if(head)head.s={font:{name:'Aptos',sz:10,bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'123B59'}},alignment:{vertical:'center',horizontal:'center',wrapText:true},border};}
- [[0,'E2F2EE','176B52'],[4,'FFF3CF','8A6200'],[9,'FCE5E7','9C3340']].forEach(([column,fill,font])=>{const cell=ws[XLSX.utils.encode_cell({r:2,c:column})];if(cell)cell.s={font:{name:'Aptos',sz:11,bold:true,color:{rgb:font}},fill:{fgColor:{rgb:fill}},alignment:{vertical:'center',horizontal:'left',wrapText:true},border};});
- currentRows.forEach((row,i)=>{const fill=row.type==='taken'?'E2F2EE':row.type==='provision'?'FFF3CF':'FCE5E7',font=row.type==='taken'?'176B52':row.type==='provision'?'8A6200':'9C3340';for(let c=0;c<=lastCol;c++){const cell=ws[XLSX.utils.encode_cell({r:i+4,c})];if(cell)cell.s={font:{name:'Aptos',sz:10,color:{rgb:font}},fill:{fgColor:{rgb:fill}},alignment:{vertical:'center',wrapText:true},border};}});
- exportRows.forEach((_,index)=>{
-  for(let column=14;column<=16;column++){
-   ws[XLSX.utils.encode_cell({r:index+4,c:column})].z='dd/mm/yyyy';
-  }
- });
- const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Férias '+year);const workbook=new ExcelJS.Workbook();
- await workbook.xlsx.load(XLSX.write(wb,{bookType:'xlsx',type:'array'}));
- const report=workbook.worksheets[0];
- // A conversão do relatorio pode omitir a altura padrão exigida no XML do Excel.
- report.properties.defaultRowHeight??=15;
- report.autoFilter=ws['!autofilter'].ref;
- await report.protect('',{selectLockedCells:true,autoFilter:true});
- await RHFeriasPlanilha.addSheet(workbook,currentRows.map(row=>{
-  const e=row.employee,p=row.period,v=row.provision,plan=v?V.provisionSchedule(v,RH.today()):null;
-  const current=currentVacationForExcel(row,plan,RH.today());
-  const editable=!row.launches.some(l=>l.status==='programado')&&(plan?plan.stage==='provisionadas':row.uncovered>0);
-  const right=Number(p.direito??30);
-  return {editable,maxGozo:right,maxAbono:Math.max(0,Math.min(10,Math.floor(right/3)-provisionSold(p))),
-   labels:[RH.cleanCpf(e.cpf)||'',registrationCnpj(e),e.nome,e.unidade||'',e.setor||'',periodLabel(p),V.format(periodDeadline(p)),new Date(planningCutoff(p)+'T00:00:00Z'),current?V.format(current.start):null,current?.gozo,current?.abono],
-   reference:{employee:e.id,period:p.inicio,id:v?.id??null,version:v?.updated_at??null}};
- }));
- const teamRows=teamVacationRows();
- await RHFeriasPlanilha.addTeamSheet(workbook,teamRows,V.format(RH.today()));
+ if(!window.ExcelJS){message('A biblioteca para gerar o Excel não carregou. Atualize a página e tente novamente.',true);return;}
+ const today=RH.today(),records=planningExcelRecords(today),workbook=new ExcelJS.Workbook();
+ await RHFeriasPlanilha.addSheet(workbook,records,V.format(today));
  const url=URL.createObjectURL(new Blob([await workbook.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
- const download=make('a');download.href=url;download.download='RH_Ferias_'+year+(month?'_'+month.slice(5):'')+'.xlsx';download.click();
+ const download=make('a');download.href=url;download.download='RH_Ferias_'+today+'.xlsx';download.click();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
- message('Excel exportado com '+teamRows.length+' colaboradores em Equipe de férias. Para importar, use Preencher provisões.');
+ const count=new Set(records.map(r=>r.employee)).size;
+ message('Excel exportado com '+count+' colaboradores em Preencher provisões.');
 }
 function provisionSold(p){
  return Number(p.abono_base||0)+launches.filter(l=>p.id&&l.periodo_id===p.id&&l.status!=='cancelado')
@@ -203,17 +179,20 @@ function setupImport(){
     const {ref}=row;
     try{
      const e=employees.find(x=>x.id===ref.employee),p=e&&periodInfo(e,ref.period);
-     if(!p||e.data_desligamento&&e.data_desligamento<RH.today())throw Error('Colaborador ativo ou período não encontrado.');
+     if(!p||e.data_desligamento&&e.data_desligamento<=RH.today()||V.parse(e.admissao)&&e.admissao>RH.today())throw Error('Colaborador ativo ou período não encontrado.');
      const current=activeProvision(e,p.inicio),plan=current&&V.provisionSchedule(current,RH.today());
      const start=row.start??plan?.start,gozo=row.gozo??plan?.gozo,abono=row.abono??plan?.abono??0;
      if(plan&&start===plan.start&&gozo===plan.gozo&&abono===plan.abono){review.ignored++;continue;}
      if((current?.id??null)!==ref.id||(current?.updated_at??null)!==ref.version)throw Error('Os dados mudaram desde a exportação. Exporte uma planilha atualizada.');
+     if(p.id&&launches.some(l=>l.periodo_id===p.id&&l.status==='programado'))throw Error('O período já tem férias programadas. Revise-o no sistema.');
+     if(p.id&&p.actualBalance<=0)throw Error('O período não tem saldo.');
      if(plan&&plan.stage!=='provisionadas')throw Error('A provisão já começou. Revise-a no sistema.');
      if(!start||!gozo)throw Error('Preencha o início e os dias de gozo.');
      if(start<RH.today())throw Error('A data de início já passou.');
      const allowed=V.vacationStartAllowed(start);
      if(!allowed.allowed)throw Error(allowed.reason);
      const total=V.provisionDays(gozo,abono,p.right,provisionSold(p));
+     if(p.id&&total>p.actualBalance&&p.fim<RH.today())throw Error('Os dias informados excedem o saldo do período.');
      changes.push({label:e.nome+' · '+V.format(start)+' · '+gozo+' dias de gozo · '+abono+' de abono',
       payload:{id:current?.id??null,expected_updated_at:current?.updated_at??null,funcionario_id:e.id,
        periodo_inicio:p.inicio,periodo_fim:p.fim,data_inicio:start,dias_provisionados:total,dias_abono:abono,observacao:current?.observacao??'',linha:row.index}});
