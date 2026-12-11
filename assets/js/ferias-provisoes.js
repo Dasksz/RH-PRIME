@@ -246,8 +246,6 @@ async function retryPlanningRead(read){
 let planningRead=null,planningWatchStarted=false,planningHadFailure=false;
 function loadPlanning(){
  if(planningRead)return planningRead;
- const retry=$('retryPlanning');
- retry.hidden=true;
  planningRead=(async()=>{
   try{
    if(!profile)profile=await retryPlanningRead(()=>RH.profile(client));
@@ -262,12 +260,10 @@ function loadPlanning(){
   }catch(error){
    planningHadFailure=true;
    const transient=temporaryReadError(error);
-   message(transient?'Não foi possível carregar os dados de férias agora. Confira a conexão e tente novamente.':error.message||String(error),true);
-   retry.hidden=!transient;
+   message(transient?'Não foi possível carregar os dados de férias agora. Confira a conexão e recarregue a página.':error.message||String(error),true);
   }
  })().finally(()=>{planningRead=null;});
  return planningRead;
 }
 setup();
-$('retryPlanning').onclick=loadPlanning;
 loadPlanning();
