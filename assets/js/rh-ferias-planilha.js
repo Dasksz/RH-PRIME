@@ -49,6 +49,32 @@ const RHFeriasPlanilha = (() => {
   await sheet.protect('',{selectLockedCells:true,selectUnlockedCells:true,autoFilter:true});
  }
 
+ async function addTeamSheet(workbook, records, asOf){
+  const sheet=workbook.addWorksheet('Equipe de férias',{views:[{state:'frozen',ySplit:3,xSplit:1}]});
+  const headers=['Colaborador','Filial','Setor','Função','Empresa registrada','Admissão','Situação','Aquisitivo de referência','Início concessivo','Vencimento oficial','Conceder até','Planejar a partir de','Saldo registrado','Origem','Próximo aquisitivo','Próximo início concessivo','Próximo vencimento oficial'];
+  const widths=[34,16,21,24,30,15,35,27,19,21,17,21,18,16,27,23,25];
+  widths.forEach((width,i)=>{sheet.getColumn(i+1).width=width;});
+  sheet.mergeCells('A1:Q1');sheet.getCell('A1').value='PRIME RH · Equipe de férias · '+asOf;
+  sheet.getCell('A1').font={name:'Aptos',size:14,bold:true,color:{argb:'FF123B59'}};
+  sheet.getRow(1).height=24;
+  sheet.mergeCells('A2:Q2');sheet.getCell('A2').value='Visão dos vínculos ativos na data da exportação. Respeita os filtros de equipe, não os filtros de situação ou período. Projeções não confirmam saldo. Para importar alterações, use Preencher provisões.';
+  sheet.getCell('A2').alignment={wrapText:true,vertical:'middle'};
+  sheet.getRow(2).height=32;
+  sheet.getRow(3).values=headers;sheet.getRow(3).height=25;
+  sheet.getRow(3).eachCell(cell=>{
+   cell.font={name:'Aptos',size:10,bold:true,color:{argb:'FFFFFFFF'}};
+   cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF123B59'}};
+   cell.alignment={vertical:'middle',wrapText:true};
+  });
+  for(const record of records){
+   const row=sheet.addRow(record);row.font={name:'Aptos',size:10};
+   for(const col of [6,9,10,11,12,16,17])row.getCell(col).numFmt='dd/mm/yyyy';
+  }
+  sheet.autoFilter='A3:Q'+sheet.rowCount;
+  await sheet.protect('',{selectLockedCells:true,autoFilter:true});
+  const activeTab=workbook.worksheets.indexOf(sheet);
+  workbook.views=[{activeTab,firstSheet:activeTab}];
+ }
  function rows(workbook, parseDate){
   const sheet=workbook.getWorksheet(sheetName);
   const layouts=[
@@ -89,6 +115,6 @@ const RHFeriasPlanilha = (() => {
   });
   return {entries,errors,ignored};
  }
- return {addSheet,rows};
+ return {addSheet,addTeamSheet,rows};
 })();
 if(typeof module!=='undefined')module.exports=RHFeriasPlanilha;
