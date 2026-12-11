@@ -120,7 +120,13 @@ function planningExcelRecords(today=RH.today()){
    if(p.fim>=today&&p.inicio<=today&&p!==forming&&!v&&!scheduled.length)return [];
    const current=currentVacationForExcel({launches:scheduled},plan,today);
    const overdue=p.fim<today&&actual&&actual.balance>0&&periodDeadline(p)<today;
-   const starting=scheduled.some(l=>launchInProgress(l,today));
+   const activeGozo=scheduled.filter(l=>launchInProgress(l,today));
+   const starting=activeGozo.length>0;
+   // Antecipar apenas a referência do Excel. A baixa contábil continua separada.
+   if(actual && activeGozo.some(l=>{
+    const days=Number(l.dias_gozo||0),abono=Number(l.dias_abono||0);
+    return days>0&&V.addDays(l.inicio,days-1)===l.fim&&days+abono>=actual.balance;
+   }))return [];
    const future=scheduled.some(l=>V.parse(l.inicio)&&l.inicio>today);
    const past=scheduled.some(l=>V.parse(l.fim)&&l.fim<today);
    let status=p.inicio>today?'Futuro':p.fim>=today?'Em aquisição':actual?(overdue?'Vencido com saldo':'Em concessão'):'Projetado · conferir histórico';
