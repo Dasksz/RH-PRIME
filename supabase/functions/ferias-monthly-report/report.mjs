@@ -62,7 +62,7 @@ export function reportRows(employees,periods,launches,provisions,today){
    const booked=scheduled.reduce((sum,l)=>sum+Number(l.dias_gozo||0)+Number(l.dias_abono||0),0);
    const covered=provision&&!linked&&provisionEnd?gozo+abono:0;
    const missing=Math.max(0,remaining-Math.max(covered,booked));
-   const planningDate=shiftMonth(deadline,-2),cutoff=shiftMonth(deadline,-1);
+   const cutoff=add(deadline,-34),planningDate=shiftMonth(cutoff,-1);
    if(missing&&(within(deadline)||within(cutoff)||within(planningDate))){
     pending.push({...base,due:missing,cutoff,label:within(deadline)?'Vencimento':within(cutoff)?'Limite de início':'Planejamento'});
    }
