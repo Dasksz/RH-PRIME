@@ -22,7 +22,7 @@ const RHFeriasPlanilha = (() => {
   sheet.getCell('A1').font={name:'Aptos',size:14,bold:true,color:{argb:'FF123B59'}};
   sheet.getRow(1).height=24;
   sheet.mergeCells('A2:P2');
-  sheet.getCell('A2').value='Cada linha corresponde a um período aquisitivo. A lista respeita os filtros de equipe, sem corte por data ou situação. Saldo em branco não é zero. Conceder até = 34 dias antes do vencimento. Edite só as células verdes: início + dias de gozo; vazio mantém o atual, 0 retira o abono.';
+  sheet.getCell('A2').value='Um período por vínculo: o mais antigo ainda em aberto. Sem pendência anterior, aparece o período em aquisição. Saldo em branco não é zero. Conceder até = 34 dias antes do vencimento. Edite só as células verdes; vazio mantém o atual e 0 retira o abono.';
   sheet.getCell('A2').alignment={wrapText:true,vertical:'middle'};
   sheet.getRow(2).height=32;
   sheet.getRow(3).values=headers;
