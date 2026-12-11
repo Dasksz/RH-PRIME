@@ -121,7 +121,8 @@ async function exportExcel(){
  const report=workbook.worksheets[0];
  // A conversão do relatorio pode omitir a altura padrão exigida no XML do Excel.
  report.properties.defaultRowHeight??=15;
- await report.protect('',{selectLockedCells:true});
+ report.autoFilter=ws['!autofilter'].ref;
+ await report.protect('',{selectLockedCells:true,autoFilter:true});
  await RHFeriasPlanilha.addSheet(workbook,currentRows.map(row=>{
   const e=row.employee,p=row.period,v=row.provision,plan=v?V.provisionSchedule(v,RH.today()):null;
   const current=currentVacationForExcel(row,plan,RH.today());
