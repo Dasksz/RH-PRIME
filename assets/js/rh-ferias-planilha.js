@@ -21,7 +21,7 @@ const RHFeriasPlanilha = (() => {
   sheet.getCell('A1').font={name:'Aptos',size:14,bold:true,color:{argb:'FF123B59'}};
   sheet.getRow(1).height=24;
   sheet.mergeCells('A2:N2');
-  sheet.getCell('A2').value='Conceder até indica 30 dias corridos antes do vencimento. Edite as células verdes. Para uma nova provisão, informe início e dias de gozo. Vazio preserva os dados atuais. Digite 0 para retirar o abono.';
+  sheet.getCell('A2').value='Conceder até indica 34 dias corridos antes do vencimento oficial. Edite as células verdes. Para uma nova provisão, informe início e dias de gozo. Vazio preserva os dados atuais. Digite 0 para retirar o abono.';
   sheet.getCell('A2').alignment={wrapText:true,vertical:'middle'};
   sheet.getRow(2).height=32;
   sheet.getRow(3).values=headers;
