@@ -226,8 +226,46 @@ function syncProvisionPreview(){
 }
 function syncAccrual(){syncProvisionPreview();const e=employees.find(x=>x.id===$('employeeChoice').value),info=e&&periodInfo(e,$('periodChoice').value);if(!info){$('accrualInfo').textContent='Selecione o colaborador e o período.';return;}const future=info.inicio>RH.today();$('accrualInfo').textContent='Adquirido até hoje: '+info.accrued+' de '+info.right+' dias. Saldo do período: '+info.actualBalance+' dias.'+(future?' Este período ainda não começou; você pode planejar os dias que estarão disponíveis até a data programada.':'');}
 async function save(event){event.preventDefault();const e=employees.find(x=>x.id===$('employeeChoice').value),info=e&&periodInfo(e,$('periodChoice').value),start=$('provisionDate').value,days=Number($('provisionDays').value);if(!e||!info)throw Error('Selecione um colaborador e período aquisitivo.');const allowed=V.vacationStartAllowed(start);if(!allowed.allowed)throw Error(allowed.reason+' Escolha uma data de segunda a quarta-feira que não seja feriado nacional.');const abono=Number($('provisionAbono').value),total=V.provisionDays(days,abono,info.right,provisionSold(info));const payload={id:$('provisionForm').elements.id.value||undefined,funcionario_id:e.id,periodo_inicio:info.inicio,periodo_fim:info.fim,data_inicio:start,dias_provisionados:total,dias_abono:abono,observacao:$('observation').value.trim()};$('saveForm').disabled=true;try{const result=await client.rpc('rh_vacation_provision_mutate',{p_action:'salvar',p_payload:payload});if(result.error)throw result.error;$('editDialog').close();message('Provisão salva. O saldo real de férias permanece inalterado.');await refresh();}catch(error){$('formError').textContent=error.message||String(error);$('formError').hidden=false;}finally{$('saveForm').disabled=false;}}
-async function refresh(){const names=['funcionarios_epi','empresas','rh_ferias_periodos','rh_ferias_lancamentos','rh_ferias_provisoes'];[employees,companies,periods,launches,provisions]=await Promise.all(names.map(t=>RH.fetchAll(client,t,'*','id')));refreshFilterOptions();fillEmployeeOptions();render();}
+async function refresh(){const names=['funcionarios_epi','empresas','rh_ferias_periodos','rh_ferias_lancamentos','rh_ferias_provisoes'];[employees,companies,periods,launches,provisions]=await Promise.all(names.map(t=>retryPlanningRead(()=>RH.fetchAll(client,t,'*','id'))));refreshFilterOptions();fillEmployeeOptions();render();}
 function openBlankEditor(){editingProvision=null;pendingEmployee=null;pendingPeriod=null;$('provisionForm').reset();$('provisionForm').elements.id.value='';$('dialogTitle').textContent='Nova provisão';$('dialogEmployeeInfo').textContent='Escolha cuidadosamente o colaborador e o período aquisitivo.';$('employeeChoice').value='';$('periodChoice').replaceChildren(new Option('Selecione o colaborador primeiro',''));$('provisionDate').value='';$('provisionDays').value=30;$('provisionAbono').value=0;syncProvisionPreview();$('accrualInfo').textContent='Selecione o colaborador e o período.';$('formError').hidden=true;$('editDialog').showModal();}
 function annualDeadline(){return V.addDays(String(Number(year)+1)+'-01-31',CONCESSION_LEAD_DAYS);}
 function setup(){const d=month?new Date(month+'-01T12:00:00Z'):null;$('title').textContent=month?'Férias em '+d.toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}):'Férias em '+year;$('subtitle').textContent='Comece a planejar um mês antes de Conceder até. O limite interno é 34 dias corridos antes do vencimento oficial.';$('monthLabel').textContent=month?d.toLocaleDateString('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}):'Vencimentos até '+V.format(annualDeadline());const selectedYear=Number(year),currentYear=Number(RH.today().slice(0,4)),yearPicker=$('yearFilter');for(let y=Math.min(currentYear-10,selectedYear);y<=Math.max(currentYear+15,selectedYear);y++)yearPicker.append(new Option(String(y),String(y)));yearPicker.value=String(selectedYear);yearPicker.onchange=()=>{location.href='ferias-provisoes.html?ano='+encodeURIComponent(yearPicker.value);};filters.forEach(id=>$(id).addEventListener('change',render));$('filterSituation').addEventListener('change',render);$('clearFilters').onclick=()=>{filters.forEach(id=>$(id).values=[]);$('filterSituation').values=[];render();};$('exportExcel').onclick=()=>exportExcel().catch(error=>message(error.message,true));setupImport();$('newProvision').onclick=openBlankEditor;$('employeeChoice').addEventListener('change',()=>{const e=employees.find(x=>x.id===$('employeeChoice').value);if(e){populatePeriods(e);if(!$('provisionDate').value)$('provisionDate').value=defaultStart();syncAccrual();}else{$('periodChoice').replaceChildren(new Option('Selecione o colaborador primeiro',''));$('accrualInfo').textContent='Selecione o colaborador e o período.';}});$('periodChoice').onchange=syncAccrual;for(const id of ['provisionDate','provisionDays','provisionAbono'])$(id).addEventListener('input',syncProvisionPreview);$('closeDialog').onclick=()=>$('editDialog').close();$('cancelForm').onclick=()=>$('editDialog').close();$('closeVacationDetail').onclick=()=>$('vacationDetailDialog').close();$('provisionForm').onsubmit=event=>save(event).catch(error=>{$('formError').textContent=error.message||String(error);$('formError').hidden=false;});}
-setup();(async()=>{try{profile=await RH.profile(client);await refresh();$('app').hidden=false;message('Dados carregados. Os filtros permitem selecionar mais de uma opção.');RH.watch(client,['funcionarios_epi','rh_ferias_periodos','rh_ferias_lancamentos','rh_ferias_provisoes'],()=>refresh().catch(error=>message(error.message,true)));}catch(error){message(error.message||String(error),true);}})();
+function temporaryReadError(error){
+ const status=Number(error?.status??error?.statusCode??error?.code);
+ return [408,429,502,503,504].includes(status)||/failed to fetch|load failed|network(?:error| request failed)|fetch failed/i.test(error?.message||'');
+}
+async function retryPlanningRead(read){
+ for(const delay of [0,600,1400]){
+  if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+  try{return await read();}
+  catch(error){if(delay===1400||!temporaryReadError(error))throw error;}
+ }
+}
+let planningRead=null,planningWatchStarted=false,planningHadFailure=false;
+function loadPlanning(){
+ if(planningRead)return planningRead;
+ const retry=$('retryPlanning');
+ retry.hidden=true;
+ planningRead=(async()=>{
+  try{
+   if(!profile)profile=await retryPlanningRead(()=>RH.profile(client));
+   await refresh();
+   $('app').hidden=false;
+   if(!planningWatchStarted){
+    RH.watch(client,['funcionarios_epi','rh_ferias_periodos','rh_ferias_lancamentos','rh_ferias_provisoes'],loadPlanning);
+    planningWatchStarted=true;
+    message('Dados carregados. Os filtros permitem selecionar mais de uma opção.');
+   }else if(planningHadFailure)message('Conexão restabelecida. Dados atualizados.');
+   planningHadFailure=false;
+  }catch(error){
+   planningHadFailure=true;
+   const transient=temporaryReadError(error);
+   message(transient?'Não foi possível carregar os dados de férias agora. Confira a conexão e tente novamente.':error.message||String(error),true);
+   retry.hidden=!transient;
+  }
+ })().finally(()=>{planningRead=null;});
+ return planningRead;
+}
+setup();
+$('retryPlanning').onclick=loadPlanning;
+loadPlanning();
