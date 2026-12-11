@@ -106,7 +106,24 @@ function teamVacationRows(today=RH.today()){
   const forming=all.find(p=>p.inicio<=today&&p.fim>=today);
   const primary=open[0]||forming||all.find(p=>p.inicio>today);
   const next=primary&&all.find(p=>p.inicio>primary.inicio&&(!p.id||balance(p)>0));
-  const status=!primary?'Sem período identificável':primary.fim>=today?(primary.inicio>today?'Futuro':'Em aquisição'):!primary.id?'Adquirido · conferir histórico':periodDeadline(primary)<today?'Vencido com saldo':launches.some(l=>l.periodo_id===primary.id&&launchInProgress(l,today))?'Em gozo · saldo registrado': 'Em concessão · saldo registrado';
+  const planned=primary?.id?launches.filter(l=>l.periodo_id===primary.id&&l.status==='programado'&&V.parse(l.inicio)&&V.parse(l.fim)):[];
+  const provision=primary&&activeProvision(e,primary.inicio);
+  const plan=provision?V.provisionSchedule(provision,today):null;
+  let status='Sem período identificável';
+  if(primary){
+   if(planned.some(l=>launchInProgress(l,today)))status='Em gozo · saldo registrado';
+   else if(primary.fim<today&&primary.id&&periodDeadline(primary)<today)status='Vencido com saldo';
+   else if(primary.fim>=today){
+    status=primary.inicio>today?'Futuro':'Em aquisição';
+    if(planned.some(l=>l.inicio>today))status+=' · programado';
+    else if(plan?.stage==='provisionadas')status+=' · provisionado';
+   }else if(planned.some(l=>l.inicio>today))status='Férias programadas';
+   else if(planned.some(l=>l.fim<today))status='Gozo aguardando baixa';
+   else if(plan?.stage==='em_andamento')status='Em gozo previsto · conferir';
+   else if(plan?.stage==='provisionadas')status='Férias provisionadas';
+   else if(plan)status='Provisão passada · conferir';
+   else status=primary.id?'Em concessão · saldo registrado':'Adquirido · conferir histórico';
+  }
   return [e.nome||'',e.unidade||'',e.setor||'',e.funcao||'',companyLabel(e),dateCell(e.admissao),status,span(primary),concessionStart(primary),due(primary),primary?dateCell(planningCutoff(primary)):null,primary?dateCell(planningDate(primary)):null,primary&&primary.fim<today&&primary.id?balance(primary):null,primary?source(primary):'',span(next),concessionStart(next),due(next)];
  });
 }
