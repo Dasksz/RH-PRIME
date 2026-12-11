@@ -44,7 +44,9 @@ const RHFeriasPlanilha = (() => {
     if(col===proposedStart)cell.numFmt='dd/mm/yyyy';
    }
   }
-  await sheet.protect('',{selectLockedCells:true,selectUnlockedCells:true});
+  // No Excel, uma aba protegida só permite usar filtros já criados.
+  sheet.autoFilter='A3:N'+sheet.rowCount;
+  await sheet.protect('',{selectLockedCells:true,selectUnlockedCells:true,autoFilter:true});
  }
 
  function rows(workbook, parseDate){
