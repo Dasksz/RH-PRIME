@@ -87,6 +87,46 @@ function currentVacationForExcel(row,plan,today){
   ||(!plan&&scheduled.find(item=>V.vacationStage(item.inicio,item.fim,today)==='provisionadas'));
  return launch?{start:launch.inicio,gozo:Number(launch.dias_gozo||0),abono:Number(launch.dias_abono||0)}:plan;
 }
+function teamVacationRows(today=RH.today()){
+ const dateCell=value=>V.parse(value)?new Date(V.parse(value)+'T00:00:00Z'):null;
+ const span=p=>p&&V.parse(p.inicio)&&V.parse(p.fim)?periodLabel(p):'';
+ const concessionStart=p=>p&&V.parse(p.fim)?dateCell(V.addDays(p.fim,1)):null;
+ const due=p=>p?dateCell(periodDeadline(p)):null;
+ return employees.filter(e=>{
+  const end=V.parse(e.data_desligamento),start=V.parse(e.admissao);
+  return (!e.data_desligamento||(end&&end>today))&&(!start||start<=today)&&matchFilters(e);
+ }).sort((a,b)=>String(a.nome||'').localeCompare(String(b.nome||''),'pt-BR')).map(e=>{
+  const all=periodsFor(e).filter(p=>V.parse(p.inicio)&&V.parse(p.fim));
+  const acquired=all.filter(p=>p.fim<today);
+  const balance=p=>p.id?V.totals(p,launches).balance:null;
+  const source=p=>p.id?'Registrado':'Projetado';
+  const lastAcquired=acquired[acquired.length-1];
+  // Sem registro, ciclos antigos não comprovam saldo ou vencimento pendente.
+  const open=acquired.filter(p=>p.id?balance(p)>0:p===lastAcquired);
+  const forming=all.find(p=>p.inicio<=today&&p.fim>=today);
+  const primary=open[0]||forming||all.find(p=>p.inicio>today);
+  const next=primary&&all.find(p=>p.inicio>primary.inicio&&(!p.id||balance(p)>0));
+  const planned=primary?.id?launches.filter(l=>l.periodo_id===primary.id&&l.status==='programado'&&V.parse(l.inicio)&&V.parse(l.fim)):[];
+  const provision=primary&&activeProvision(e,primary.inicio);
+  const plan=provision?V.provisionSchedule(provision,today):null;
+  let status='Sem período identificável';
+  if(primary){
+   if(planned.some(l=>launchInProgress(l,today)))status='Em gozo · saldo registrado';
+   else if(primary.fim<today&&primary.id&&periodDeadline(primary)<today)status='Vencido com saldo';
+   else if(primary.fim>=today){
+    status=primary.inicio>today?'Futuro':'Em aquisição';
+    if(planned.some(l=>l.inicio>today))status+=' · programado';
+    else if(plan?.stage==='provisionadas')status+=' · provisionado';
+   }else if(planned.some(l=>l.inicio>today))status='Férias programadas';
+   else if(planned.some(l=>l.fim<today))status='Gozo aguardando baixa';
+   else if(plan?.stage==='em_andamento')status='Em gozo previsto · conferir';
+   else if(plan?.stage==='provisionadas')status='Férias provisionadas';
+   else if(plan)status='Provisão passada · conferir';
+   else status=primary.id?'Em concessão · saldo registrado':'Adquirido · conferir histórico';
+  }
+  return [e.nome||'',e.unidade||'',e.setor||'',e.funcao||'',companyLabel(e),dateCell(e.admissao),status,span(primary),concessionStart(primary),due(primary),primary?dateCell(planningCutoff(primary)):null,primary?dateCell(planningDate(primary)):null,primary&&primary.fim<today&&primary.id?balance(primary):null,primary?source(primary):'',span(next),concessionStart(next),due(next)];
+ });
+}
 async function exportExcel(){
  if(!window.XLSX||!window.ExcelJS){message('A biblioteca para gerar o Excel não carregou. Atualize a página e tente novamente.',true);return;}
  const headers=['Colaborador','CPF','Função','Setor','Filial','Empresa registrada','Período aquisitivo','Situação','Datas / vencimento','Dias gozados','Dias abonados','Dias provisionados','Saldo pendente','Observação','Vencimento oficial','Limite interno de início','Planejar a partir de','Origem do saldo','Dias sem cobertura'];
@@ -132,10 +172,12 @@ async function exportExcel(){
    labels:[RH.cleanCpf(e.cpf)||'',registrationCnpj(e),e.nome,e.unidade||'',e.setor||'',periodLabel(p),V.format(periodDeadline(p)),new Date(planningCutoff(p)+'T00:00:00Z'),current?V.format(current.start):null,current?.gozo,current?.abono],
    reference:{employee:e.id,period:p.inicio,id:v?.id??null,version:v?.updated_at??null}};
  }));
+ const teamRows=teamVacationRows();
+ await RHFeriasPlanilha.addTeamSheet(workbook,teamRows,V.format(RH.today()));
  const url=URL.createObjectURL(new Blob([await workbook.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
  const download=make('a');download.href=url;download.download='RH_Ferias_'+year+(month?'_'+month.slice(5):'')+'.xlsx';download.click();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
- message('Excel exportado com '+exportRows.length+' registros. Use a aba Preencher provisões.');
+ message('Excel exportado com '+teamRows.length+' colaboradores em Equipe de férias. Para importar, use Preencher provisões.');
 }
 function provisionSold(p){
  return Number(p.abono_base||0)+launches.filter(l=>p.id&&l.periodo_id===p.id&&l.status!=='cancelado')
