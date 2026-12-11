@@ -147,12 +147,23 @@ function planningExcelRecords(today=RH.today()){
   }];
  });
 }
+function planningExcelFilename(today){
+ const clean=value=>String(value??'').replace(/[<>:"/\\|?*\x00-\x1F]/g,' ').replace(/\s+/g,' ').trim().replace(/[. ]+$/g,'');
+ const scopes=['filterSector','filterUnit','filterFunction','filterCompany'].map(id=>{
+  const labels=[...new Set($(id).values.map(clean).filter(Boolean))];
+  const first=labels.slice(0,2).map(label=>label.slice(0,28).trim()).join(' + ');
+  return labels.length>2?first+' +'+(labels.length-2):first;
+ }).filter(Boolean);
+ if($('filterEmployee').values.length)scopes.push('Seleção de colaboradores');
+ const scope=scopes.join(' - ').slice(0,130).replace(/[. +\-]+$/g,'');
+ return ['RH Férias',scope,today.split('-').reverse().join('-')].filter(Boolean).join(' - ')+'.xlsx';
+}
 async function exportExcel(){
  if(!window.ExcelJS){message('A biblioteca para gerar o Excel não carregou. Atualize a página e tente novamente.',true);return;}
- const today=RH.today(),records=planningExcelRecords(today),workbook=new ExcelJS.Workbook();
+ const today=RH.today(),records=planningExcelRecords(today),filename=planningExcelFilename(today),workbook=new ExcelJS.Workbook();
  await RHFeriasPlanilha.addSheet(workbook,records,V.format(today));
  const url=URL.createObjectURL(new Blob([await workbook.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
- const download=make('a');download.href=url;download.download='RH_Ferias_'+today+'.xlsx';download.click();
+ const download=make('a');download.href=url;download.download=filename;download.click();
  setTimeout(()=>URL.revokeObjectURL(url),60000);
  const count=new Set(records.map(r=>r.employee)).size;
  message('Excel exportado com '+count+' colaboradores em Preencher provisões.');
