@@ -140,7 +140,9 @@ function planningExcelRecords(today=RH.today()){
     reference:{employee:e.id,period:p.inicio,id:v?.id??null,version:v?.updated_at??null}
    }];
   });
-  return records.length?records:[{
+  // O primeiro período ainda aberto é a única referência no Excel.
+  // Programação ou provisão não baixam o saldo e não adiantam o próximo ciclo.
+  return records.length?[records[0]]:[{
    employee:e.id,editable:false,labels:[RH.cleanCpf(e.cpf)||'',registrationCnpj(e),e.nome,e.unidade||'',e.setor||'',null,null,null,'Sem período identificável',null,null,null,null],reference:null
   }];
  });
