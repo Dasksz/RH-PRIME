@@ -4,35 +4,38 @@ const RHFeriasPlanilha = (() => {
  const sheetName='Preencher provisões';
  const legacyHeaders=['Colaborador','Filial','Setor','Período aquisitivo','Vencimento','Início atual','Gozo atual','Abono atual','Início proposto','Dias de gozo','Dias de abono','Referência RH'];
  const previousHeaders=[...legacyHeaders.slice(0,5),'Conceder até',...legacyHeaders.slice(5)];
- const headers=['CPF','CNPJ da empresa de registro',...previousHeaders];
- const version='RH-FERIAS-3';
- const editableColumns=[12,13,14];
+ const v3Headers=['CPF','CNPJ da empresa de registro',...previousHeaders];
+ const headers=[...v3Headers.slice(0,8),'Situação','Saldo registrado',...v3Headers.slice(8)];
+ const version='RH-FERIAS-4';
+ const editableColumns=[14,15,16];
  const [proposedStart,gozoDays]=editableColumns;
  const blank=value=>value==null||typeof value==='string'&&!value.trim();
 
- async function addSheet(workbook, records){
+ async function addSheet(workbook, records, asOf){
   const sheet=workbook.addWorksheet(sheetName,{views:[{state:'frozen',ySplit:3}]});
-  workbook.views=[{activeTab:workbook.worksheets.indexOf(sheet)}];
-  [16,29,32,15,19,25,15,16,15,13,13,16,14,14,18].forEach((width,i)=>{sheet.getColumn(i+1).width=width;});
-  sheet.getColumn(15).hidden=true;
-  sheet.getCell('O1').value=version;
-  sheet.mergeCells('A1:N1');
-  sheet.getCell('A1').value='PRIME RH · Planejamento de férias';
+  workbook.views=[{activeTab:0,firstSheet:0}];
+  [16,19,34,15,19,25,15,16,32,16,15,13,13,16,14,14,18].forEach((width,i)=>{sheet.getColumn(i+1).width=width;});
+  sheet.getColumn(17).hidden=true;
+  sheet.getCell('Q1').value=version;
+  sheet.mergeCells('A1:P1');
+  sheet.getCell('A1').value='PRIME RH · Planejamento de férias · '+asOf;
   sheet.getCell('A1').font={name:'Aptos',size:14,bold:true,color:{argb:'FF123B59'}};
   sheet.getRow(1).height=24;
-  sheet.mergeCells('A2:N2');
-  sheet.getCell('A2').value='Conceder até indica 34 dias corridos antes do vencimento oficial. Edite as células verdes. Para uma nova provisão, informe início e dias de gozo. Vazio preserva os dados atuais. Digite 0 para retirar o abono.';
+  sheet.mergeCells('A2:P2');
+  sheet.getCell('A2').value='Cada linha corresponde a um período aquisitivo. A lista respeita os filtros de equipe, sem corte por data ou situação. Saldo em branco não é zero. Conceder até = 34 dias antes do vencimento. Edite só as células verdes: início + dias de gozo; vazio mantém o atual, 0 retira o abono.';
   sheet.getCell('A2').alignment={wrapText:true,vertical:'middle'};
   sheet.getRow(2).height=32;
   sheet.getRow(3).values=headers;
+  sheet.getRow(3).height=28;
   sheet.getRow(3).eachCell(cell=>{
    cell.font={name:'Aptos',size:10,bold:true,color:{argb:'FFFFFFFF'}};
+   cell.alignment={vertical:'middle',wrapText:true};
    cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF123B59'}};
   });
   for(const record of records){
-   const row=sheet.addRow([...record.labels,null,null,null,JSON.stringify(record.reference)]);
+   const row=sheet.addRow([...record.labels,null,null,null,record.editable?JSON.stringify(record.reference):null]);
    row.font={name:'Aptos',size:10};
-   row.getCell(8).numFmt='dd/mm/yyyy';
+   for(const col of [7,8,11])row.getCell(col).numFmt='dd/mm/yyyy';
    if(!record.editable)continue;
    for(const col of editableColumns){
     const cell=row.getCell(col);
@@ -45,40 +48,15 @@ const RHFeriasPlanilha = (() => {
    }
   }
   // No Excel, uma aba protegida só permite usar filtros já criados.
-  sheet.autoFilter='A3:N'+sheet.rowCount;
+  sheet.autoFilter='A3:P'+sheet.rowCount;
   await sheet.protect('',{selectLockedCells:true,selectUnlockedCells:true,autoFilter:true});
  }
 
- async function addTeamSheet(workbook, records, asOf){
-  const sheet=workbook.addWorksheet('Equipe de férias',{views:[{state:'frozen',ySplit:3,xSplit:1}]});
-  const headers=['Colaborador','Filial','Setor','Função','Empresa registrada','Admissão','Situação','Aquisitivo de referência','Início concessivo','Vencimento oficial','Conceder até','Planejar a partir de','Saldo registrado','Origem','Próximo aquisitivo','Próximo início concessivo','Próximo vencimento oficial'];
-  const widths=[34,16,21,24,30,15,35,27,19,21,17,21,18,16,27,23,25];
-  widths.forEach((width,i)=>{sheet.getColumn(i+1).width=width;});
-  sheet.mergeCells('A1:Q1');sheet.getCell('A1').value='PRIME RH · Equipe de férias · '+asOf;
-  sheet.getCell('A1').font={name:'Aptos',size:14,bold:true,color:{argb:'FF123B59'}};
-  sheet.getRow(1).height=24;
-  sheet.mergeCells('A2:Q2');sheet.getCell('A2').value='Visão dos vínculos ativos na data da exportação. Respeita os filtros de equipe, não os filtros de situação ou período. Projeções não confirmam saldo. Para importar alterações, use Preencher provisões.';
-  sheet.getCell('A2').alignment={wrapText:true,vertical:'middle'};
-  sheet.getRow(2).height=32;
-  sheet.getRow(3).values=headers;sheet.getRow(3).height=25;
-  sheet.getRow(3).eachCell(cell=>{
-   cell.font={name:'Aptos',size:10,bold:true,color:{argb:'FFFFFFFF'}};
-   cell.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF123B59'}};
-   cell.alignment={vertical:'middle',wrapText:true};
-  });
-  for(const record of records){
-   const row=sheet.addRow(record);row.font={name:'Aptos',size:10};
-   for(const col of [6,9,10,11,12,16,17])row.getCell(col).numFmt='dd/mm/yyyy';
-  }
-  sheet.autoFilter='A3:Q'+sheet.rowCount;
-  await sheet.protect('',{selectLockedCells:true,autoFilter:true});
-  const activeTab=workbook.worksheets.indexOf(sheet);
-  workbook.views=[{activeTab,firstSheet:activeTab}];
- }
  function rows(workbook, parseDate){
   const sheet=workbook.getWorksheet(sheetName);
   const layouts=[
-   {marker:'O1',version,headers,columns:editableColumns,reference:15},
+   {marker:'Q1',version,headers,columns:editableColumns,reference:17},
+   {marker:'O1',version:'RH-FERIAS-3',headers:v3Headers,columns:[12,13,14],reference:15},
    {marker:'M1',version:'RH-FERIAS-2',headers:previousHeaders,columns:[10,11,12],reference:13},
    {marker:'L1',version:'RH-FERIAS-1',headers:legacyHeaders,columns:[9,10,11],reference:12}
   ];
@@ -96,7 +74,7 @@ const RHFeriasPlanilha = (() => {
    if([date,gozo,abono].every(blank)){ignored++;return;}
    try{
     const ref=JSON.parse(row.getCell(layout.reference).value);
-    if(!ref||typeof ref.employee!=='string'||!parseDate(ref.period)||keys.has(ref.employee+'|'+ref.period))throw Error('Referência ausente ou duplicada.');
+    if(!ref||typeof ref.employee!=='string'||!parseDate(ref.period)||keys.has(ref.employee+'|'+ref.period))throw Error('Linha sem referência editável ou duplicada.');
     keys.add(ref.employee+'|'+ref.period);
     const literal=(value,min,max)=>{
      if(blank(value))return null;
@@ -115,6 +93,6 @@ const RHFeriasPlanilha = (() => {
   });
   return {entries,errors,ignored};
  }
- return {addSheet,addTeamSheet,rows};
+ return {addSheet,rows};
 })();
 if(typeof module!=='undefined')module.exports=RHFeriasPlanilha;
