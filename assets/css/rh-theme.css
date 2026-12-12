@@ -145,6 +145,7 @@ body.rh-login .rh-theme-toggle:hover{background:var(--rh-soft)!important;color:v
   table[data-rh-mobile-records] td small{font-size:11px}
   table[data-rh-mobile-records] :is(.table-actions,.row-actions,.actions){display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start}
   table[data-rh-mobile-records] :is(button,a.action-link){min-height:32px;max-width:100%;padding:4px 10px;font-size:12px;flex:none;white-space:normal}
+  table[data-rh-mobile-records] :is(.table-actions,.row-actions,.actions)>:last-child{flex:1}
   table[data-rh-mobile-records] td :is(input,select,textarea){max-width:100%}
 }
 @media screen and (max-width:360px){
