@@ -132,6 +132,7 @@ body.rh-login .rh-theme-toggle:hover{background:var(--rh-soft)!important;color:v
     color:var(--rh-muted);font-size:10.5px;font-weight:600;line-height:1.3;
   }
   table[data-rh-mobile-records] tbody td:first-child strong{font-size:14px}
+  table[data-rh-mobile-records] tbody td strong{display:inline}
   table[data-rh-mobile-records] :is(.type-badge,.state-badge,.status-pill,.count-badge){
     padding:2px 7px;font-size:10px;
   }
