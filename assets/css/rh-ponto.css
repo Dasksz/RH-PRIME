@@ -58,7 +58,7 @@ button:hover{filter:brightness(.97)}button:disabled{cursor:default}.absence-kpi:
 @media(max-width:700px){
   .filters{gap:10px}
   .filters label{flex:1 1 140px;min-width:0}
-  .filters :is(input[type=date],input[type=month]){height:42px!important;max-height:42px!important;min-height:0!important;flex:none;font-size:13px!important;line-height:1.2;padding:8px 10px}
+  .filters :is(input[type=date],input[type=month]){height:42px!important;max-height:42px!important;min-height:0!important;flex:0 0 42px!important;font-size:13px!important;line-height:1.2;padding:8px 10px;box-sizing:border-box}
   .filters .employee-picker{flex:1 1 100%}
   .filters #employeePickerToggle{height:42px;min-height:42px;flex:none;padding:8px 12px}
   .filters>button{height:44px;min-height:44px}
@@ -91,14 +91,14 @@ button:hover{filter:brightness(.97)}button:disabled{cursor:default}.absence-kpi:
     grid-template-areas:"name name name" "real week bal" "abs rev rev" "act act act"!important;
     gap:9px 10px;padding:12px;
   }
-  .employee-list table[data-rh-mobile-records] tbody td{grid-column:auto!important;font-size:13px}
-  .employee-list td:nth-child(1){grid-area:name}
-  .employee-list td:nth-child(2){grid-area:real}
-  .employee-list td:nth-child(3){grid-area:week}
-  .employee-list td:nth-child(4){grid-area:bal}
-  .employee-list td:nth-child(5){grid-area:abs}
-  .employee-list td:nth-child(6){grid-area:rev}
-  .employee-list td:nth-child(7){grid-area:act}
+  .employee-list table[data-rh-mobile-records] tbody td{font-size:13px}
+  .employee-list td:nth-child(1){grid-area:name!important}
+  .employee-list td:nth-child(2){grid-area:real!important}
+  .employee-list td:nth-child(3){grid-area:week!important}
+  .employee-list td:nth-child(4){grid-area:bal!important}
+  .employee-list td:nth-child(5){grid-area:abs!important}
+  .employee-list td:nth-child(6){grid-area:rev!important}
+  .employee-list td:nth-child(7){grid-area:act!important}
   .employee-list td:nth-child(1) strong{display:block;font-size:15px;line-height:1.25}
   .employee-list td:nth-child(1) small{display:block;margin-top:2px;font-size:10.5px;text-transform:uppercase;letter-spacing:.03em}
   .employee-list td[data-mobile-label]:not([data-mobile-label=""])::before{
