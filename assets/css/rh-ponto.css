@@ -67,3 +67,49 @@ button:hover{filter:brightness(.97)}button:disabled{cursor:default}.absence-kpi:
   table[data-rh-mobile-records] .review-trigger{min-height:26px;padding:3px 9px;font-size:11px}
   table[data-rh-mobile-records] td small{display:block;margin-top:1px}
 }
+
+/* Celular: card do colaborador reorganizado + resumo compacto. */
+@media(max-width:700px){
+  .balance{padding:14px;gap:12px;flex-direction:column;align-items:stretch}
+  .balance-main{gap:12px}
+  .balance-icon{font-size:30px}
+  #balanceValue{font-size:32px;line-height:1.1}
+  .balance .eyebrow{margin:0 0 4px;font-size:10px}
+  #balanceDescription{margin:4px 0 0;font-size:12px}
+  .balance-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
+  .balance-stats>div{min-width:0}
+  .balance-stats strong{font-size:19px}
+  .balance-stats span{font-size:11px;margin-top:2px}
+  .cards{gap:10px;margin:12px 0}
+  .cards .card{padding:12px;text-align:left}
+  .cards .card strong{font-size:21px;margin:4px 0}
+  .cards .card span{font-size:11px;line-height:1.4}
+  .cards .review-kpi{grid-column:1/-1;text-align:center}
+  .distribution h2{font-size:20px}
+  .employee-list table[data-rh-mobile-records] tbody tr{
+    grid-template-columns:repeat(3,minmax(0,1fr))!important;
+    grid-template-areas:"name name name" "real week bal" "abs rev rev" "act act act"!important;
+    gap:9px 10px;padding:12px;
+  }
+  .employee-list table[data-rh-mobile-records] tbody td{grid-column:auto!important;font-size:13px}
+  .employee-list td:nth-child(1){grid-area:name}
+  .employee-list td:nth-child(2){grid-area:real}
+  .employee-list td:nth-child(3){grid-area:week}
+  .employee-list td:nth-child(4){grid-area:bal}
+  .employee-list td:nth-child(5){grid-area:abs}
+  .employee-list td:nth-child(6){grid-area:rev}
+  .employee-list td:nth-child(7){grid-area:act}
+  .employee-list td:nth-child(1) strong{display:block;font-size:15px;line-height:1.25}
+  .employee-list td:nth-child(1) small{display:block;margin-top:2px;font-size:10.5px;text-transform:uppercase;letter-spacing:.03em}
+  .employee-list td[data-mobile-label]:not([data-mobile-label=""])::before{
+    content:attr(data-mobile-label);display:block;margin:0 0 3px;
+    font-size:9.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+  }
+  .employee-list td:nth-child(1)::before{display:none!important}
+  .employee-list td:nth-child(7)::before{display:none!important}
+  .employee-list td :is(strong,span){font-size:14px;font-weight:700}
+  .employee-list td small{display:block;margin-top:2px;font-size:10.5px;line-height:1.35;font-weight:400}
+  .employee-list td:nth-child(5),.employee-list td:nth-child(6){border-top:1px solid var(--rh-border);padding-top:8px}
+  .employee-list td:nth-child(6) .review-trigger{min-height:26px;padding:3px 9px;font-size:11px}
+  .employee-list td:nth-child(7) button{width:100%;min-height:38px;font-size:13px}
+}
