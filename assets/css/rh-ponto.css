@@ -63,3 +63,7 @@ button:hover{filter:brightness(.97)}button:disabled{cursor:default}.absence-kpi:
   .filters #employeePickerToggle{height:42px;min-height:42px;flex:none;padding:8px 12px}
   .filters>button{height:44px;min-height:44px}
 }
+@media(max-width:700px){
+  table[data-rh-mobile-records] .review-trigger{min-height:26px;padding:3px 9px;font-size:11px}
+  table[data-rh-mobile-records] td small{display:block;margin-top:1px}
+}
