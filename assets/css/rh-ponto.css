@@ -53,3 +53,13 @@ button:hover{filter:brightness(.97)}button:disabled{cursor:default}.absence-kpi:
 #sheetNotice.error{color:#ba3340}
 [data-rh-theme=dark] #sheetNotice.error{color:#fda4af}
 @media(max-width:700px){.sheet-controls button{flex:1 1 180px}.sheet-recipient button{flex:1 1 130px}.sheet-recipient label{min-width:100%}}
+
+/* Celular: campos de filtro com altura normal, sem esticar. */
+@media(max-width:700px){
+  .filters{gap:10px}
+  .filters label{flex:1 1 140px;min-width:0}
+  .filters :is(input[type=date],input[type=month]){height:42px;flex:none;font-size:14px!important;padding:8px 10px}
+  .filters .employee-picker{flex:1 1 100%}
+  .filters #employeePickerToggle{height:42px;min-height:42px;flex:none;padding:8px 12px}
+  .filters>button{height:44px;min-height:44px}
+}
