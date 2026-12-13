@@ -74,6 +74,10 @@
    .rh-holiday-days{grid-template-rows:repeat(6,38px)}
    .rh-holiday-heading strong{white-space:nowrap}
    @media(max-width:480px){.rh-holiday-popover{padding:12px}.rh-holiday-days{grid-template-rows:repeat(6,36px)}.rh-holiday-day,.rh-holiday-empty{min-height:36px}}
+   [data-rh-theme=light] .rh-holiday-day.is-selected{background:#d7e7fb;color:#173b58;border-color:#64a9ff}
+   [data-rh-theme=light] .rh-holiday-day.is-brasil{background:#fde3e5;color:#9b2226}
+   [data-rh-theme=light] .rh-holiday-day.is-bahia{background:#fff1c2;color:#7a5b00}
+   [data-rh-theme=light] .rh-holiday-day.is-facultativo{background:#e1eafd;color:#2c4a8a}
    `;style.textContent+=`.rh-holiday-day.is-facultativo{background:#273958;color:#b8c7ff}.rh-holiday-legend .facultativo{background:#7489d5}.rh-holiday-heading{display:flex;align-items:center;gap:7px;min-width:0}.rh-holiday-year-select{width:auto;min-width:82px;min-height:34px;padding:5px 24px 5px 8px;border:1px solid var(--rh-border,#344b58);border-radius:8px;background:var(--rh-soft,#203540);color:inherit;font:600 13px system-ui;cursor:pointer}`;doc.head.appendChild(style);
  }
  function labelFor(input){
