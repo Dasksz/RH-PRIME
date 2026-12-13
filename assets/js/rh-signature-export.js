@@ -50,7 +50,7 @@
    check.onchange=()=>{button.disabled=!check.checked||!eligible;button.dataset.signatureReady=String(!button.disabled);};
    button.onclick=()=>action(async()=>{
     if(!check.checked)throw Error('Confirme a disponibilidade dos documentos.');
-    if(!confirm('Autorizar um aviso por colaborador elegível deste lote? A mensagem contém somente o portal do Facilita Ponto e as instruções de login.'))return;
+    if(!await RH.confirm('Autorizar um aviso por colaborador elegível deste lote? A mensagem contém somente o portal do Facilita Ponto e as instruções de login.'))return;
     const count=await RH.result(client.rpc('rh_confirm_signature_export',{p_id:x.id,p_confirmed:true}));await refresh();
     notice(count+' aviso(s) autorizado(s). Telefones inválidos ficam para revisão. Confira o acompanhamento: aceito pelo n8n não comprova entrega nem assinatura.');
    });
