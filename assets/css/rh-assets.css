@@ -109,3 +109,8 @@ main:has(> #asset-stock:target) .rh-stock-tabs a[href="#asset-stock"] {
   .rh-asset-panel td[data-mobile-label="Modelos ou versões"] button{flex:none;margin:2px 4px 2px 0}
   .rh-asset-panel td[data-mobile-label="Ações"]{flex-wrap:wrap}
 }
+.rh-asset-details summary{cursor:pointer;font-weight:600;color:var(--rh-accent,#0e7490);padding:6px 0;list-style:none}
+.rh-asset-details summary::-webkit-details-marker{display:none}
+.rh-asset-details summary::after{content:' ▾'}
+.rh-asset-details[open] summary::after{content:' ▴'}
+.rh-asset-details .rh-asset-actions{margin-top:6px}
