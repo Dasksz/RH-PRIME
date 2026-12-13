@@ -15,7 +15,7 @@
   const normalizeTypeName = name => (name || '').trim().toLowerCase();
 
   function table(headers, rows, empty) {
-    return h('div', {className: 'rh-asset-scroll'}, h('table', null,
+    return h('div', {className: 'rh-asset-scroll'}, h('table', {'data-rh-mobile-records': 'all'},
       h('thead', null, h('tr', null, headers.map(title => h('th', {scope: 'col', key: title}, title)))),
       h('tbody', null, rows.length ? rows : h('tr', null, h('td', {colSpan: headers.length}, empty)))));
   }
