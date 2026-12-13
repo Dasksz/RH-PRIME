@@ -39,9 +39,9 @@
     <!-- html2pdf -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
       <link rel="stylesheet" href="assets/css/rh-responsive.css">
-    <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261208-filtros"></script><script src="assets/js/rh-navigation.js?v=20261207-mobile"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
+    <script src="assets/js/rh-core.js?v=20261213-avisos"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261208-filtros"></script><script src="assets/js/rh-navigation.js?v=20261207-mobile"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#102c38">
-<link rel="stylesheet" href="assets/css/rh-equipamentos.css?v=20261118-alinhamento-estoque"><link rel="stylesheet" href="assets/css/rh-theme.css?v=20261207-mobile"><link rel="stylesheet" href="assets/css/rh-mobile-menus.css?v=20261006"><script src="assets/js/rh-theme.js"></script>
+<link rel="stylesheet" href="assets/css/rh-equipamentos.css?v=20261118-alinhamento-estoque"><link rel="stylesheet" href="assets/css/rh-theme.css?v=20261213-avisos"><link rel="stylesheet" href="assets/css/rh-mobile-menus.css?v=20261006"><script src="assets/js/rh-theme.js"></script>
 <link rel="stylesheet" href="assets/css/rh-assets.css?v=20261118">
 </head>
   <body>
@@ -748,8 +748,8 @@
         const [filterFilial, setFilterFilial] = useState("");
         const [selectedEmpId, setSelectedEmpIdState] = useState(null);
         const equipmentVerificationOpen = useRef(false);
-        const setSelectedEmpId = (id) => {
-          if (id !== selectedEmpId && equipmentVerificationOpen.current && !window.confirm("Há uma verificação aberta. Descartar as alterações e trocar de colaborador?")) return;
+        const setSelectedEmpId = async (id) => {
+          if (id !== selectedEmpId && equipmentVerificationOpen.current && !await RH.confirm("Há uma verificação aberta. Descartar as alterações e trocar de colaborador?")) return;
           setSelectedEmpIdState(id);
           if (id) {
             window.history.pushState(
@@ -788,8 +788,8 @@
             setDashboardFilter(current => current === "equipamentos" ? "geral" : current);
           }
         }, [viewMode]);
-        const setViewMode = (mode) => {
-          if (equipmentVerificationOpen.current && !window.confirm("Há uma verificação aberta. Descartar as alterações e sair?")) return;
+        const setViewMode = async (mode) => {
+          if (equipmentVerificationOpen.current && !await RH.confirm("Há uma verificação aberta. Descartar as alterações e sair?")) return;
           setViewModeState(mode);
           if (mode === "controle") {
             window.history.pushState({ viewMode: "controle" }, "", "");

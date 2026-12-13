@@ -45,8 +45,8 @@
       }
     </style>
       <link rel="stylesheet" href="assets/css/rh-responsive.css">
-    <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261208-filtros"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
-<link rel="stylesheet" href="assets/css/rh-theme.css?v=20261207-mobile"><script src="assets/js/rh-theme.js"></script>
+    <script src="assets/js/rh-core.js?v=20261213-avisos"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-holidays.js?v=20261123-calendario-fixo"></script><script src="assets/js/rh-search-select.js?v=20261208-filtros"></script><script src="assets/js/rh-search-focus.js?v=20261006"></script>
+<link rel="stylesheet" href="assets/css/rh-theme.css?v=20261213-avisos"><script src="assets/js/rh-theme.js"></script>
 <style>
   .rh-absence-filters {
     display: grid;
@@ -481,7 +481,7 @@
         };
 
         const handleExcluirAbsenteismo = async (id) => {
-          if (!window.confirm("Deseja realmente excluir este registro de absenteísmo?")) return;
+          if (!await RH.confirm("Deseja realmente excluir este registro de absenteísmo?")) return;
           try {
             const attachment=absenteismo.find(item=>item.id===id)?.atestado_path;
             const { data: removed, error } = await supabase.from("rh_absenteismo").delete().eq("id", id).select('id');
