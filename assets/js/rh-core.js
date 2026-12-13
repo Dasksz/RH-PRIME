@@ -73,7 +73,7 @@
   }
   async function openAdmin(client) {
     try { const p=await profile(client);if(p.status!=='admin') throw new Error('Esta área exige acesso de administrador.');window.location.href='admin.html'; }
-    catch(error){window.alert(error.message);}
+    catch(error){notice(error.message);}
   }
   async function logout(client) {
     const storageKey = client.auth.storageKey || 'sb-gcksbfstheavpfgcdndb-auth-token';
@@ -92,5 +92,31 @@
       window.location.replace('login.html');
     }
   }
-  global.RH={cleanCpf,validCpf,result,fetchAll,today,date,archivePeriod,absByMonth,watch,profile,openAdmin,logout};
+
+  function notice(message){
+    document.querySelector('.rh-system-notice')?.remove();
+    const box=document.createElement('div');
+    box.className='rh-system-notice';box.setAttribute('role','alert');
+    const text=document.createElement('span');text.textContent=message;
+    const close=document.createElement('button');close.type='button';close.textContent='OK';
+    close.onclick=()=>box.remove();
+    box.append(text,close);document.body.append(box);
+    setTimeout(()=>box.remove(),12000);
+  }
+  function confirmDialog(message){
+    return new Promise(resolve=>{
+      const dialog=document.createElement('dialog');
+      dialog.className='rh-system-dialog';
+      const text=document.createElement('p');text.textContent=message;
+      const actions=document.createElement('div');actions.className='rh-system-dialog-actions';
+      const cancel=document.createElement('button');cancel.type='button';cancel.className='secondary';cancel.textContent='Cancelar';
+      const ok=document.createElement('button');ok.type='button';ok.textContent='Confirmar';
+      cancel.onclick=()=>{dialog.close();dialog.remove();resolve(false);};
+      ok.onclick=()=>{dialog.close();dialog.remove();resolve(true);};
+      dialog.addEventListener('cancel',()=>{dialog.remove();resolve(false);});
+      actions.append(cancel,ok);dialog.append(text,actions);document.body.append(dialog);
+      dialog.showModal();ok.focus();
+    });
+  }
+  global.RH={notice,confirm:confirmDialog,cleanCpf,validCpf,result,fetchAll,today,date,archivePeriod,absByMonth,watch,profile,openAdmin,logout};
 })(window);
