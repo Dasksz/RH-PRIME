@@ -164,3 +164,4 @@ body.rh-login .rh-theme-toggle:hover{background:var(--rh-soft)!important;color:v
 .rh-system-dialog::backdrop{background:rgba(0,0,0,.55)}
 .rh-system-dialog-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
 .rh-system-dialog-actions button{flex:1}
+.rh-date-trigger{background:var(--rh-panel)!important;color:var(--rh-ink)!important;border-color:var(--rh-border)!important}
