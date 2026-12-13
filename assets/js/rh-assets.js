@@ -614,8 +614,10 @@
             button('Editar', {disabled: busy, onClick: () => start('editar-tipo', {tipo_id: type.id, nome: type.nome, detalhe: type.detalhe})}),
             type.detalhe !== 'nenhum' && button('Cadastrar modelo ou versão', {className: 'secondary', disabled: busy,
               onClick: () => start('variante', {tipo_id: type.id, quantidade: 0})}),
-            linkedTypes.has(type.id) ? h('small', null, 'Vinculado ao estoque') :
-              button('Excluir', {className: 'secondary', disabled: busy, onClick: () => manageType(type, true)}))] : [])
+            button('Excluir', {className: 'secondary', disabled: busy, onClick: () =>
+              linkedTypes.has(type.id)
+                ? window.alert('Este tipo está vinculado ao estoque e não pode ser excluído. Remova ou transfira os itens dele antes de excluir.')
+                : manageType(type, true)}))] : [])
         ])), 'Nenhum tipo cadastrado.'),
       h('h3', null, 'Saldo por filial'),
       table(['Item', 'Filial', 'Disponível'], [...stock].sort((a, b) => describeStock(a).localeCompare(describeStock(b), 'pt-BR') || a.filial.localeCompare(b.filial))
