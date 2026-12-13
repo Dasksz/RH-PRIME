@@ -49,7 +49,7 @@
  }
 
  document.querySelectorAll(selector).forEach(mount);
- const app=document.querySelector('#root');
+ const app=document.body;
  if(app){
   new MutationObserver(changes=>{
    for(const change of changes)for(const node of change.addedNodes){
