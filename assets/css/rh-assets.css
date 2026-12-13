@@ -97,3 +97,15 @@ main:has(> #asset-stock:target) .rh-stock-tabs a[href="#asset-stock"] {
   .rh-stock-tabs { width: 100%; }
   .rh-stock-tabs a { flex: 1 1 0; text-align: center; }
 }
+.rh-asset-more{display:none}
+@media (max-width: 700px) {
+  .rh-asset-actions{align-items:stretch}
+  .rh-asset-many:not(.show-all) tbody tr:nth-child(n+7){display:none}
+  .rh-asset-more{display:block;width:100%;margin-top:8px}
+  :root body .rh-asset-panel table[data-rh-mobile-records] tbody td:last-child{grid-column:auto}
+  :root body .rh-asset-panel table[data-rh-mobile-records] tbody td:last-child:not(:has(button))::before{display:inline!important}
+  :root body .rh-asset-panel table[data-rh-mobile-records] tbody td[data-mobile-label="Modelos ou versões"],
+  :root body .rh-asset-panel table[data-rh-mobile-records] tbody td[data-mobile-label="Ações"]{grid-column:1/-1}
+  .rh-asset-panel td[data-mobile-label="Modelos ou versões"] button{flex:none;margin:2px 4px 2px 0}
+  .rh-asset-panel td[data-mobile-label="Ações"]{flex-wrap:wrap}
+}
