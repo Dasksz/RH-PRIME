@@ -33,3 +33,11 @@ th[data-sort-type]{padding:0}.rh-sort-heading{display:flex;align-items:center;ju
   table[data-rh-mobile-records] tbody td:last-child::before{display:none!important}
   table[data-rh-mobile-records] tbody td:last-child button{flex:1}
 }
+@media(max-width:700px){
+  .heading{flex-direction:column;align-items:stretch}
+  .heading>div:first-child{width:100%}
+  .stock-actions>*{flex:1 1 0;display:flex}
+  .stock-actions button{flex:1;height:100%}
+  :root body table[data-rh-mobile-records] tbody td:last-child{display:flex!important;gap:6px;align-items:center}
+  :root body table[data-rh-mobile-records] tbody td:last-child button{flex:1}
+}
