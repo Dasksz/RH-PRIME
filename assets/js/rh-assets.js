@@ -602,14 +602,16 @@
       table(['Tipo', 'Informação exigida', 'Modelos ou versões', ...(canEdit ? ['Ações'] : [])],
         types.map(type => cells(type.id, [
           type.nome, detailLabels[type.detalhe], variantsByType.has(type.id) ?
-            h('div', {className: 'rh-asset-actions'}, [...variantsByType.get(type.id)]
+            h('details', {className: 'rh-asset-details'},
+              h('summary', null, 'Conferir modelos (' + variantsByType.get(type.id).size + ')'),
+              h('div', {className: 'rh-asset-actions'}, [...variantsByType.get(type.id)]
               .sort((a, b) => a.variante.localeCompare(b.variante, 'pt-BR')).map(item =>
                 canEdit ? button(item.variante + ' · Editar', {
                   key: item.id, className: 'secondary', disabled: busy,
                   onClick: () => start('editar-variante', {
                     tipo_id: type.id, variante_id: item.id, variante_anterior: item.variante, variante: item.variante
                   })
-                }) : h('span', {key: item.id}, item.variante))) : '—',
+                }) : h('span', {key: item.id}, item.variante)))) : '—',
           ...(canEdit ? [h('div', {className: 'rh-asset-actions'},
             button('Editar', {disabled: busy, onClick: () => start('editar-tipo', {tipo_id: type.id, nome: type.nome, detalhe: type.detalhe})}),
             type.detalhe !== 'nenhum' && button('Cadastrar modelo ou versão', {className: 'secondary', disabled: busy,
