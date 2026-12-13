@@ -603,7 +603,7 @@
         types.map(type => cells(type.id, [
           type.nome, detailLabels[type.detalhe], variantsByType.has(type.id) ?
             h('details', {className: 'rh-asset-details'},
-              h('summary', null, 'Conferir modelos (' + variantsByType.get(type.id).size + ')'),
+              h('summary', null, 'Conferir modelos (' + variantsByType.get(type.id).length + ')'),
               h('div', {className: 'rh-asset-actions'}, [...variantsByType.get(type.id)]
               .sort((a, b) => a.variante.localeCompare(b.variante, 'pt-BR')).map(item =>
                 canEdit ? button(item.variante + ' · Editar', {
