@@ -30,7 +30,7 @@
     const status=n('td');status.append(n('span',!p.ativo?'Inativo':qty?'Disponível':'Informar entrada','badge'+(!p.ativo?' inactive':qty?'':' empty')));tr.append(status);
     const cell=n('td');if(managesStock&&p.tamanhos.includes(tamanho)){const b=n('button','Informar quantidade','secondary');b.onclick=()=>openStock(p,filial,tamanho,s);cell.append(b);if(p.ativo&&qty>0){const t=n('button','Transferir','secondary');t.type='button';t.onclick=()=>action(async()=>{await load();openTransfer(p,filial,tamanho);});cell.append(t);}cell.className='balance-actions';}tr.append(cell);$('balances').append(tr);
    }
-   const tr=n('tr'),name=n('td',p.nome);if(!p.ativo)name.append(n('small','Inativo'));tr.append(name,n('td',labels[p.categoria]),n('td',p.tamanhos.join(', ')),n('td',p.todas_funcoes?'Todas as funções':p.funcoes.length?p.funcoes.join(', '):'Selecione as funções para liberar entregas'));
+   const tr=n('tr'),name=n('td',p.nome);if(!p.ativo)name.append(n('small','Inativo'));tr.append(name,n('td',labels[p.categoria]),n('td',p.tamanhos.join(', ')),(()=>{const td=n('td');if(p.todas_funcoes)td.textContent='Todas as funções';else if(!p.funcoes.length)td.textContent='Selecione as funções para liberar entregas';else if(p.funcoes.length<=3)td.textContent=p.funcoes.join(', ');else{const d=n('details',null,'roles-details'),s=n('summary','Conferir funções ('+p.funcoes.length+')'),list=n('span',p.funcoes.join(', '));d.append(s,list);td.append(d)}return td})());
    const td=n('td');if(managesStock){const b=n('button','Editar / renomear','secondary');b.onclick=()=>openProduct(p);td.append(b);}tr.append(td);$('products').append(tr);
   }
   $('total').textContent=total.toLocaleString('pt-BR');$('count').textContent=chosen.length;$('empty').textContent=empty;
