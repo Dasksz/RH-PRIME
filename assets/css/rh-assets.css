@@ -114,3 +114,6 @@ main:has(> #asset-stock:target) .rh-stock-tabs a[href="#asset-stock"] {
 .rh-asset-details summary::after{content:' ▾'}
 .rh-asset-details[open] summary::after{content:' ▴'}
 .rh-asset-details .rh-asset-actions{margin-top:6px}
+#asset-stock [role="status"]{background:#7c2d12;color:#fff7ed;border:1px solid #c2410c;border-radius:.6rem;padding:.7rem .9rem;font-weight:600}
+html[data-rh-theme=light] #asset-stock [role="status"]{background:#fff7ed;color:#7c2d12;border-color:#fdba74}
+@media(max-width:700px){#estoque-epi,#asset-stock{scroll-margin-top:120px}}
