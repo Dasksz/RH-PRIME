@@ -21,9 +21,9 @@
     <!-- XLSX with Cell Styles support (xlsx-js-style) -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
       <link rel="stylesheet" href="assets/css/rh-responsive.css">
-    <script src="assets/js/rh-core.js"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-admin-tables.js?v=20261006"></script><link rel="stylesheet" href="assets/css/rh-admin-tables.css?v=20261006"><script src="assets/js/rh-search-focus.js?v=20261006"></script><script src="assets/js/rh-folder-choice.js?v=20261005"></script>
+    <script src="assets/js/rh-core.js?v=20261213-avisos"></script><script defer src="assets/js/rh-ios-select.js?v=20261203"></script><script src="assets/js/rh-admin-tables.js?v=20261006"></script><link rel="stylesheet" href="assets/css/rh-admin-tables.css?v=20261006"><script src="assets/js/rh-search-focus.js?v=20261006"></script><script src="assets/js/rh-folder-choice.js?v=20261005"></script>
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#102c38">
-<link rel="stylesheet" href="assets/css/rh-theme.css?v=20261207-mobile"><link rel="stylesheet" href="assets/css/rh-mobile-menus.css?v=20261006"><script src="assets/js/rh-theme.js"></script><link rel="stylesheet" href="assets/css/rh-profiles.css?v=20261111-area-checks"><script src="assets/js/rh-experience.js?v=20261111-area-manager"></script><script src="assets/js/rh-profiles.js?v=20261111-stock-and-areas"></script>
+<link rel="stylesheet" href="assets/css/rh-theme.css?v=20261213-avisos"><link rel="stylesheet" href="assets/css/rh-mobile-menus.css?v=20261006"><script src="assets/js/rh-theme.js"></script><link rel="stylesheet" href="assets/css/rh-profiles.css?v=20261111-area-checks"><script src="assets/js/rh-experience.js?v=20261111-area-manager"></script><script src="assets/js/rh-profiles.js?v=20261111-stock-and-areas"></script>
 <script defer src="assets/js/rh-mobile-records.js?v=20261207-mobile"></script><script src="assets/js/rh-search-select.js?v=20261208-filtros"></script></head>
   <body class="bg-slate-100 text-slate-800 antialiased font-sans min-h-screen rh-admin">
     <div id="root"></div>
@@ -367,7 +367,7 @@
           if (!jornadaFiltrada.length) return setJornadaMensagem("Nenhum colaborador ativo corresponde aos filtros.");
           const weekly = Number(jornadaSemanal), days = Number(jornadaDias), [h, m] = jornadaDiaria.split(":").map(Number);
           if (!(weekly > 0 && weekly <= 168) || !(days >= 1 && days <= 7) || !Number.isFinite(h) || !Number.isFinite(m)) return setJornadaMensagem("Informe carga semanal, jornada diária e dias de trabalho válidos.");
-          if (!window.confirm(`Aplicar ${weekly}h/semana, ${jornadaDiaria}/dia e ${days} dias/semana para ${jornadaFiltrada.length} colaborador(es)?`)) return;
+          if (!await RH.confirm(`Aplicar ${weekly}h/semana, ${jornadaDiaria}/dia e ${days} dias/semana para ${jornadaFiltrada.length} colaborador(es)?`)) return;
           setJornadaSalvando(true); setJornadaMensagem("");
           try {
             const ids = jornadaFiltrada.map(p => p.id);
@@ -471,7 +471,7 @@
         };
 
         const handleDeleteEmpresa = async (emp) => {
-          if (!window.confirm(`Deseja realmente excluir a empresa "${emp.nome}"?`)) return;
+          if (!await RH.confirm(`Deseja realmente excluir a empresa "${emp.nome}"?`)) return;
 
           try {
             const { error } = await supabase.from("empresas").delete().eq("id", emp.id);
@@ -767,7 +767,7 @@
         const handleConfirmImport = async () => {
           if (importPreview.length === 0) return;
           if (importErrors.length > 0) {
-            if (!window.confirm(`Existem ${importErrors.length} alerta(s) de validação. Deseja prosseguir ignorando linhas com erros?`)) return;
+            if (!await RH.confirm(`Existem ${importErrors.length} alerta(s) de validação. Deseja prosseguir ignorando linhas com erros?`)) return;
           }
 
           setIsImporting(true);
@@ -943,7 +943,7 @@
         // Revert Selected Logs
         const handleRevertSelectedLogs = async () => {
           if (selectedLogIds.length === 0) return;
-          if (!window.confirm(`Deseja realmente reverter as ${selectedLogIds.length} alterações selecionadas?`)) return;
+          if (!await RH.confirm(`Deseja realmente reverter as ${selectedLogIds.length} alterações selecionadas?`)) return;
 
           let revertedCount = 0;
           for (const logId of selectedLogIds) {
