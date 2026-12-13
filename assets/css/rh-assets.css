@@ -77,3 +77,11 @@ main:has(> #asset-stock:target) .rh-stock-tabs a[href="#asset-stock"] {
   background: #145467;
   color: white;
 }
+@media (max-width: 700px) {
+  .rh-asset-panel { padding: .85rem; margin-block: .75rem; }
+  .rh-asset-panel h2 { font-size: 1.1rem; }
+  .rh-asset-actions { gap: .4rem; }
+  .rh-asset-panel button { flex: 1 1 140px; padding: .55rem .5rem; font-size: 13px; min-height: 40px; }
+  .rh-asset-scroll { max-height: none; overflow: visible; }
+  .rh-stock-tabs a { flex: 1; text-align: center; padding: .5rem .4rem; font-size: 13px; }
+}
