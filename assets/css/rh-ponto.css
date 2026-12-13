@@ -122,3 +122,6 @@ button:hover{filter:brightness(.97)}button:disabled{cursor:default}.absence-kpi:
 @media(max-width:700px){
   #start,#end,#cycleMonth{height:42px!important;max-height:42px!important;min-height:0!important;flex:0 0 42px!important;font-size:13px!important;padding:8px 10px!important;box-sizing:border-box!important}
 }
+@media(max-width:700px){
+  .filters .rh-date-trigger{flex:none!important;height:42px;min-height:42px!important}
+}
