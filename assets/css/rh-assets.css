@@ -93,3 +93,7 @@ main:has(> #asset-stock:target) .rh-stock-tabs a[href="#asset-stock"] {
 @media (max-width: 700px) {
   .rh-stock-tabs a { flex: 1 1 0; white-space: nowrap; font-size: 13px; }
 }
+@media (max-width: 700px) {
+  .rh-stock-tabs { width: 100%; }
+  .rh-stock-tabs a { flex: 1 1 0; text-align: center; }
+}
