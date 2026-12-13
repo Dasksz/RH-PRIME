@@ -20,3 +20,8 @@ th[data-sort-type]{padding:0}.rh-sort-heading{display:flex;align-items:center;ju
   .stock-actions,.balance-actions{display:flex;flex-wrap:wrap;gap:6px}
   .stock-actions button,.balance-actions button{flex:1 1 140px;padding:9px 8px;font-size:13px;min-height:40px}
 }
+@media(max-width:700px){
+  .stock-actions button,.balance-actions button{transition:transform .08s ease;-webkit-tap-highlight-color:transparent}
+  .stock-actions button:active,.balance-actions button:active{transform:scale(.97)}
+  html{scroll-behavior:smooth}
+}
