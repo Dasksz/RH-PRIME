@@ -85,3 +85,8 @@ main:has(> #asset-stock:target) .rh-stock-tabs a[href="#asset-stock"] {
   .rh-asset-scroll { max-height: none; overflow: visible; }
   .rh-stock-tabs a { flex: 1; text-align: center; padding: .5rem .4rem; font-size: 13px; }
 }
+@media (max-width: 700px) {
+  .rh-stock-tabs { position: sticky; top: 58px; z-index: 6; background: var(--rh-page); padding: 8px 0; margin-top: 0; }
+  .rh-asset-panel button, .rh-stock-tabs a { transition: transform .08s ease, background .15s ease; -webkit-tap-highlight-color: transparent; }
+  .rh-asset-panel button:active, .rh-stock-tabs a:active { transform: scale(.97); }
+}
