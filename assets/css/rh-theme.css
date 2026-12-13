@@ -158,3 +158,9 @@ body.rh-login .rh-theme-toggle:hover{background:var(--rh-soft)!important;color:v
   table[data-rh-mobile-records] tbody tr{gap:6px 8px;padding:8px}
 }
 .rh-date-trigger{flex:none!important}
+.rh-system-notice{position:fixed;left:16px;right:16px;bottom:16px;z-index:9999;display:flex;gap:12px;align-items:center;justify-content:space-between;background:#7c2d12;color:#fff7ed;border:1px solid #c2410c;border-radius:12px;padding:14px 16px;font-weight:600;box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.rh-system-notice button{flex:none}
+.rh-system-dialog{border:1px solid var(--rh-border);border-radius:14px;background:var(--rh-panel);color:var(--rh-text);padding:20px;max-width:min(92vw,420px)}
+.rh-system-dialog::backdrop{background:rgba(0,0,0,.55)}
+.rh-system-dialog-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.rh-system-dialog-actions button{flex:1}
