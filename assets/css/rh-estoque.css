@@ -41,3 +41,12 @@ th[data-sort-type]{padding:0}.rh-sort-heading{display:flex;align-items:center;ju
   :root body table[data-rh-mobile-records] tbody td:last-child{display:flex!important;gap:6px;align-items:center}
   :root body table[data-rh-mobile-records] tbody td:last-child button{flex:1}
 }
+.roles-details summary{cursor:pointer;font-weight:600;color:var(--rh-accent,#0e7490);padding:6px 0;list-style:none}
+.roles-details summary::-webkit-details-marker{display:none}
+.roles-details summary::after{content:' ▾'}
+.roles-details[open] summary::after{content:' ▴'}
+.roles-details span{display:block;margin-top:4px;line-height:1.5}
+@media(max-width:700px){
+  :root body table[data-rh-mobile-records] tbody td[data-mobile-label="Disponível para"],
+  :root body table[data-rh-mobile-records] tbody td[data-mobile-label="Tamanhos"]{grid-column:1/-1}
+}
