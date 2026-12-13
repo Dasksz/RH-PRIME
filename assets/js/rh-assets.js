@@ -299,8 +299,8 @@
       resetEditor();
     }
 
-    function manageType(type, remove) {
-      if (remove && !window.confirm('Excluir o tipo “' + type.nome + '” e seus modelos sem estoque associado?')) return;
+    async function manageType(type, remove) {
+      if (remove && !await RH.confirm('Excluir o tipo “' + type.nome + '” e seus modelos sem estoque associado?')) return;
       run(async () => {
         await RH.result(client.rpc('rh_asset_manage_type', {
           p_id: type.id, p_name: draft.nome?.trim() || type.nome,
@@ -618,7 +618,7 @@
               onClick: () => start('variante', {tipo_id: type.id, quantidade: 0})}),
             button('Excluir', {className: 'secondary', disabled: busy, onClick: () =>
               linkedTypes.has(type.id)
-                ? window.alert('Este tipo está vinculado ao estoque e não pode ser excluído. Remova ou transfira os itens dele antes de excluir.')
+                ? RH.notice('Este tipo está vinculado ao estoque e não pode ser excluído. Remova ou transfira os itens dele antes de excluir.')
                 : manageType(type, true)}))] : [])
         ])), 'Nenhum tipo cadastrado.'),
       h('h3', null, 'Saldo por filial'),
