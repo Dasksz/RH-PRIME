@@ -15,9 +15,17 @@
   const normalizeTypeName = name => (name || '').trim().toLowerCase();
 
   function table(headers, rows, empty) {
-    return h('div', {className: 'rh-asset-scroll'}, h('table', {'data-rh-mobile-records': 'all'},
-      h('thead', null, h('tr', null, headers.map(title => h('th', {scope: 'col', key: title}, title)))),
-      h('tbody', null, rows.length ? rows : h('tr', null, h('td', {colSpan: headers.length}, empty)))));
+    const many = rows.length > 6;
+    return h('div', {className: 'rh-asset-scroll' + (many ? ' rh-asset-many' : '')},
+      h('table', {'data-rh-mobile-records': 'all'},
+        h('thead', null, h('tr', null, headers.map(title => h('th', {scope: 'col', key: title}, title)))),
+        h('tbody', null, rows.length ? rows : h('tr', null, h('td', {colSpan: headers.length}, empty)))),
+      many ? h('button', {type: 'button', className: 'rh-asset-more',
+        onClick: event => {
+          const wrap = event.currentTarget.parentElement;
+          const open = wrap.classList.toggle('show-all');
+          event.currentTarget.textContent = open ? 'Mostrar menos' : 'Ver todas (' + rows.length + ')';
+        }}, 'Ver todas (' + rows.length + ')') : null);
   }
 
   function cells(key, values) {
