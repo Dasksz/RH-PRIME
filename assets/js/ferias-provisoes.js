@@ -129,7 +129,7 @@ function planningExcelRecords(today=RH.today()){
    }))return [];
    const future=scheduled.some(l=>V.parse(l.inicio)&&l.inicio>today);
    const past=scheduled.some(l=>V.parse(l.fim)&&l.fim<today);
-   let status=p.inicio>today?'Futuro':p.fim>=today?'Em aquisição':actual?(overdue?'Vencido com saldo':'Em concessão'):'Projetado · conferir histórico';
+   let status=p.inicio>today?'Futuro':p.fim>=today?'Em aquisição':actual?(overdue?'Vencido com saldo':'Em concessão'):'Adquirido · saldo a confirmar';
    if(starting)status=p.fim>=today?status+' · em gozo':'Em gozo';
    else if(future)status=overdue?'Vencido · programado':p.fim>=today?status+' · programado':'Férias programadas';
    else if(past)status=overdue?'Vencido · aguardando baixa':'Gozo aguardando baixa';
@@ -139,7 +139,7 @@ function planningExcelRecords(today=RH.today()){
    const right=Number(p.direito??30),maxGozo=Math.min(30,Math.floor(actual?.balance??right));
    const maxAbono=Math.max(0,Math.min(10,Math.floor(right/3)-provisionSold(p),maxGozo-1));
    const editable=maxGozo>=1&&!p.provisionOnly&&!scheduled.length
-    &&(plan?plan.stage==='provisionadas':Boolean(actual||p===forming));
+    &&(plan?plan.stage==='provisionadas':Boolean(actual||p===forming||p===lastAcquired));
    return [{
     employee:e.id,editable,maxGozo,maxAbono,
     labels:[RH.cleanCpf(e.cpf)||'',registrationCnpj(e),e.nome,e.unidade||'',e.setor||'',periodLabel(p),dateCell(periodDeadline(p)),dateCell(planningCutoff(p)),status,p.fim<today&&actual?Math.max(0,actual.balance):null,dateCell(current?.start),current?.gozo,current?.abono],
